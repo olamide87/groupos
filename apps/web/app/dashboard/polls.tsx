@@ -5,9 +5,9 @@ import { Confirm, Notice, Pager } from './forms';
 type Option = { id?: string; label: string; startsAt?: string | null; endsAt?: string | null; amountMinor?: number | null; currency?: string | null };
 type Poll = { id: string; question: string; kind: string; version: number; status: string; closesAt: string | null; options: Option[] };
 type Results = { poll: Poll; total: number; responded: number; pending: number; counts: { optionId: string; count: number }[] };
-export default function Polls({ event }: { event: Outing }) {
+export default function Polls({ event, changed }: { event: Outing; changed: () => void }) {
   const [polls, setPolls] = useState<Poll[]>([]); const [offset, setOffset] = useState(0); const [revision, setRevision] = useState(0); const [loading, setLoading] = useState(true); const [message, setMessage] = useState(''); const [creating, setCreating] = useState(false);
-  const refresh = () => setRevision(value => value + 1);
+  const refresh = () => { setRevision(value => value + 1); changed(); };
   useEffect(() => { let active = true; setLoading(true); setPolls([]); setCreating(false); setMessage(''); api<{ polls: Poll[] }>(`/events/${event.id}/polls?offset=${offset}`).then(data => { if (active) setPolls(data.polls); }).catch(error => { if (active) setMessage(messageOf(error)); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [event.id, offset, revision]);
   const editable = !loading && !message && ['DRAFT', 'OPEN'].includes(event.status);
   return <section aria-label="Polls"><div className="heading"><div><h2>Decisions to make</h2><p className="muted">Collect availability and preferences before settling the plan.</p></div>{editable && <button className="primary" onClick={() => setCreating(true)}>Create poll</button>}</div>

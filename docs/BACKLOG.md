@@ -12,23 +12,70 @@ Status: **planned** unless explicitly linked to implementation and passing check
 | GOS-006 | P0 | Participant RSVP and response history | [PR #7](https://github.com/olamide87/groupos/pull/7), [post-merge CI](https://github.com/olamide87/groupos/actions/runs/44228010822), [RSVP contracts](rsvps.md) | Integrated and verified |
 | GOS-007 | P0 | Date/budget/activity polls | [PR #8](https://github.com/olamide87/groupos/pull/8), [post-merge CI](https://github.com/olamide87/groupos/actions/runs/44235342664), [poll contracts](polls.md) | Integrated and verified |
 | GOS-008 | P0 | Organizer dashboard | [Merged PR #9](https://github.com/olamide87/groupos/pull/9), [final-head CI](https://github.com/olamide87/groupos/actions/runs/44669709111), [dashboard contracts](dashboard.md); squash `58243b1300bf7453d3d07d4e2d192730dd14ed64` | Integrated and verified; production release gates open |
-| GOS-009 | P1 | Coordination Intelligence rules | Deterministic rule fixtures and explainability tests | Planned |
+| GOS-009 | P1 | Coordination Intelligence rules | [PR #12](https://github.com/olamide87/groupos/pull/12), commit `da200e4850fd43c58874ad346cef48a6c3de08d4`, [CI run 46232308016](https://github.com/olamide87/groupos/actions/runs/46232308016): 26 API, 89 database and 8 Chromium tests passed (123 total); zero reported dependency vulnerabilities | Implemented and PR CI verified; awaiting integration |
 | GOS-010 | P1 | AI suggestion generation with organizer approval | No-send-without-approval tests | Planned |
 | GOS-011 | P1 | Opt-in email reminders | Consent/opt-out and delivery integration tests | Planned |
 | GOS-012 | P1 | Shareable finalized itinerary | Participant-scoped access and E2E tests | Planned |
-| GOS-013 | P0 | Security and operational readiness | [Dependency review](dependency-security.md), [merged PR #10](https://github.com/olamide87/groupos/pull/10), [local verification and deployment boundary](deployment.md); operational and staging evidence still required | Dependencies integrated; auth/edge locally verified, awaiting commit approval and CI; overall item incomplete |
+| GOS-013 | P0 | Security and operational readiness | [Dependency review](dependency-security.md), [merged PR #11](https://github.com/olamide87/groupos/pull/11), [post-merge CI](https://github.com/olamide87/groupos/actions/runs/45952218324), [deployment boundary](deployment.md) | Dependencies and auth/edge integrated and CI verified; operational/staging gates open; incomplete |
 | GOS-014 | P0 | Release acceptance | All DoD evidence linked, owner sign-off | Planned |
 
 Verified evidence: [PR #2](https://github.com/olamide87/groupos/pull/2), commit `9e9062810be81bfeff38c98609b7e45ca7b85760`, and [successful GitHub Actions run](https://github.com/olamide87/groupos/actions/runs/43554713588). The Node.js 22 CI job passed `npm ci --no-audit --no-fund`, `npx tsc --noEmit -p apps/api/tsconfig.json`, `npm run test -w @groupos/api`, and `npm run build -w @groupos/web`.
 
 ## Next implementation task
 
+GOS-009 final-review follow-up (2026-11-29): replaced repeated snapshot scans with
+participant/poll indexes, preserving query limits, privacy selections, read-only
+repeatable-read behavior and rule output. Added mixed multi-select/empty/legacy
+ballot equivalence coverage across polls and historical invitations; overflow
+coverage remains intact. API TypeScript, 26 API unit tests and 90 disposable-database
+integration tests passed locally with zero failures/skips; migration and drift
+checks passed. Follow-up commit CI remains pending; final-head evidence is maintained on PR #12. Not integrated;
+GOS-013 operational/staging release gates remain open.
+
+GOS-009 (2026-11-27): implementing locally on `feat/gos-009-coordination-intelligence`
+from verified PR #11 merge `dfbcc3fbedfed43f30fab20ec8b8453d3cd8af11`.
+Both post-merge runs [45952218324](https://github.com/olamide87/groupos/actions/runs/45952218324)
+and [45952226658](https://github.com/olamide87/groupos/actions/runs/45952226658) passed.
+This supersedes the historical GOS-013 commit/CI-pending notes below. Production
+proxy/firewall/edge throttling, provider idempotency, scheduler monitoring, native
+systemd validation, retention and staging acceptance remain unresolved. No deployment
+or overall GOS-013/MVP completion is claimed.
+
+GOS-013 integration evidence: PR #11 final head `ebe8c32f863de7086eb58cdb3ec7d8c907dcc258`
+passed [CI run 45950900537](https://github.com/olamide87/groupos/actions/runs/45950900537).
+The integrated baseline passed post-merge run 45952218324: 16 API unit tests,
+84 database integration tests and 7 Chromium tests (107 total), with zero audit
+vulnerabilities. Authentication and edge hardening are integrated, not deployed;
+the operational and staging blockers above remain open.
+
+GOS-009 local verification (2026-11-27, reviewed 2026-11-29): Node 22.23.5/npm
+10.9.8 clean npm ci installed 168 packages; dependency graph and audit exited 0
+(zero vulnerabilities). Prisma validate/generate, fresh/legacy upgrade/repeat
+migrations and empty drift, API TypeScript, 26 API tests, 89 database tests,
+frontend production build and 8 Chromium E2E tests passed (123 tests, no skips).
+Browser coverage includes separate participant RSVP updates, explicit refresh,
+failed refresh/private-state clearing and session expiry; desktop/mobile screenshots
+were inspected. Two new fixture setup errors were corrected without changing auth
+or database constraints. Initial Prisma engine retrieval needed network permission;
+the retry passed. The final API/build/browser rerun covered wording and unsupported
+legacy currency handling. Disposable databases and owned test services were cleaned
+up. No schema, dependency or lockfile changes. No commit, PR CI, messages or deployment
+are claimed for GOS-009. Review and approval are the next step.
+
+Review on 2026-11-29 reconfirmed the unchanged integrated base and refreshed npm
+audit (exit 0, zero vulnerabilities). Only documentation changed after the final
+API/build/Chromium run. The local test PostgreSQL service was no longer listening
+on port 55433, so today's additional cleanup query could not connect; the completed
+2026-11-27 runners and cleanup query had already verified removal. No fresh full-suite
+run on 2026-11-29 is claimed. Generated Next.js declarations were removed from the
+diff; verification scripts, logs and screenshots remain ignored.
+
 Phase 2 full local verification (2026-11-26): on branch `fix/gos-013-auth-edge-hardening`, base `2ffd29d9cb53905f1a9bb12ef65d3c0b167bd10b` (merged PR #10), Node 22.23.5/npm 10.9.8 passed clean npm ci (168 packages), npm ls --all, npm audit (zero vulnerabilities), Prisma validate/generate, API TypeScript, 16 API tests, 82 PostgreSQL integration tests, baseline/upgrade/redeploy/empty-drift checks, frontend production build and 7 Chromium E2E tests. Three Next proxy-mode assertions also passed. Added trusted-proxy invitation limiter coverage and corrected retry tests so worker error handling cannot swallow their assertions. The service example explicitly sets production mode. No dependency or schema changes. Disposable databases were confirmed absent; the pre-existing local test PostgreSQL service was left running. Native systemd validation could not initialize the installed WSL cgroup manager; examples require Linux-host verification. Changes remain uncommitted with no Phase 2 PR/CI or deployment. Commit/push approval, CI, real topology/provider/scheduler validation and the broader release gates remain outstanding. Earlier focused-only notes below are historical.
 
 Phase 2 (2026-11-22): PR #10 merge `2ffd29d9cb53905f1a9bb12ef65d3c0b167bd10b` confirmed before work. Existing auth/edge implementation is being completed on `fix/gos-013-auth-edge-hardening`. Full regression verification is delegated to the developer; no PR, deployment or production provider verification is claimed. See [manual verification commands](deployment.md#developer-verification). Earlier CI/approval notes below are historical.
 
 Phase 2 focused evidence (2026-11-22): API TypeScript exited 0; five proxy/HTTP health-isolation unit tests and seven selected PostgreSQL authentication/recovery tests passed with zero failures. Migration baseline/upgrade/repeat deployment and empty drift passed as part of the disposable runner. Three Next proxy-mode assertions passed. The initial focused harness loaded unrelated teardown hooks and failed; the corrected auth-only filter passed. The old temporary PostgreSQL runtime/cluster had missing files; a separate local PostgreSQL 17.7 test runtime/cluster was created without altering application data. Full install/audit/graph, complete API/integration suite, build and Chromium verification remain pending developer execution. No PR or release completion is claimed.
-**GOS-013:** Review the locally verified auth/edge changes for commit approval, then obtain PR CI and address production-readiness gates. Dependency remediation was integrated in PR #10. Historical audit/review notes below describe their original snapshots; current dependency evidence is in [the GOS-013 review](dependency-security.md).
+**GOS-013:** Auth/edge work is integrated through PR #11 with passing CI; address the remaining production-readiness gates. Dependency remediation was integrated in PR #10. Historical audit/review notes below describe their original snapshots; current dependency evidence is in [the GOS-013 review](dependency-security.md).
 
 GOS-013 dependency verification (2026-11-20): removed unused Zod, updated PostCSS to 8.5.23 and Effect to 3.22.1 through scoped overrides, retained patched deepmerge-ts 8.0.0, and pinned Node 22/npm 10.9.8 to avoid npm 11.13.0 workspace override resolution problems. Clean install, Prisma validation/generation, API TypeScript, migration upgrade/redeploy/empty drift, 11 API tests, 77 database tests, production frontend build and 7 Chromium tests passed. Full npm audit changed from six affected packages (five high, one moderate) to zero; npm ls changed from ELSPROBLEMS to exit 0. All disposable databases and owned test services were cleaned up. PR CI/review is pending. Dependency findings are resolved in the tested graph, not suppressed; production recovery/proxy/edge/retention, broader accessibility/browser assessment, staging and release sign-off remain open. GOS-013 and the MVP are not complete.
 
