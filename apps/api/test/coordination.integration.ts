@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { before, after, test } from 'node:test';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, type Prisma } from '@prisma/client';
 import { createApp } from '../src/app.js';
 import { hashToken } from '../src/auth/security.js';
+import { evaluateCoordination, type Snapshot } from '../src/coordination-engine.js';
 const url = new URL(process.env.DATABASE_URL ?? '');
 if (!/^groupos_test_[a-f0-9]{32}$/.test(process.env.GROUPOS_TEST_DATABASE ?? '') || url.pathname !== `/${process.env.GROUPOS_TEST_DATABASE}`) throw new Error('Use disposable database runner');
 const db = new PrismaClient();
@@ -68,4 +69,27 @@ test('coordination API: current RSVP and ballots change derived insights without
 test('coordination API: oversized snapshots fail explicitly instead of reporting partial evidence', async () => {
   const f = await fixture(); await db.participant.createMany({ data: Array.from({ length: 200 }, () => ({ eventId: f.event.id, displayName: 'Synthetic' })) });
   const response = await get(f.event.id, f.cookie); assert.equal(response.status, 422); assert.equal(response.body.insights, undefined);
+});
+
+test('coordination API: indexed assembly preserves mixed ballots, historical invitations and poll isolation', async () => {
+  const f = await fixture();
+  const second = await db.participant.create({ data: { eventId: f.event.id, displayName: 'Second' } });
+  await db.invitationToken.create({ data: { eventId: f.event.id, participantId: second.id, tokenHash: hashToken(randomUUID()), expiresAt: new Date(Date.now() + 3600000) } });
+  await db.invitationToken.create({ data: { eventId: f.event.id, participantId: f.p.id, tokenHash: hashToken(randomUUID()), createdAt: new Date(Date.now() - 60000), expiresAt: new Date(Date.now() + 3600000), revokedAt: new Date() } });
+  const polls: Prisma.PollGetPayload<{ include: { options: true } }>[] = [];
+  for (let i = 0; i < 2; i++) polls.push(await db.poll.create({ data: { eventId: f.event.id, question: `Date ${i}`, kind: 'DATE',
+    createdAt: new Date(Date.now() - 3 * 86400000), options: { create: [{ label: 'A', position: 0 }, { label: 'B', position: 1 }] } }, include: { options: { orderBy: { position: 'asc' } } } }));
+  // First poll: a multi-select ballot and explicit none-available ballot.
+  await db.pollBallot.createMany({ data: [f.p.id, second.id].map(participantId => ({ pollId: polls[0].id, eventId: f.event.id, participantId })) });
+  await db.vote.createMany({ data: polls[0].options.map(option => ({ pollId: polls[0].id, eventId: f.event.id, participantId: f.p.id, optionId: option.id })) });
+  // Second poll: legacy selections without PollBallot rows share one common option.
+  await db.vote.createMany({ data: [f.p.id, second.id].map(participantId => ({ pollId: polls[1].id, eventId: f.event.id, participantId, optionId: polls[1].options[0].id })) });
+  const expected: Snapshot = { ...f.event, participants: [f.p, second].map(p => ({ id: p.id, response: null, invited: true, usableAccess: true })),
+    polls: polls.map((p, i) => ({ ...p, options: p.options.map(({ id, label, amountMinor, currency }) => ({ id, label, amountMinor, currency })), ballots: [
+      { participantId: f.p.id, optionIds: i === 0 ? p.options.map(o => o.id) : [p.options[0].id] },
+      { participantId: second.id, optionIds: i === 0 ? [] : [p.options[0].id] },
+    ] })) };
+  const result = await get(f.event.id, f.cookie); assert.equal(result.status, 200);
+  assert.deepEqual(result.body.insights, evaluateCoordination(expected, new Date(result.body.evaluatedAt)));
+  assert.deepEqual(result.body.insights.filter((i: { rule: string }) => i.rule === 'R04').map((i: { pollId: string }) => i.pollId), [polls[0].id]);
 });

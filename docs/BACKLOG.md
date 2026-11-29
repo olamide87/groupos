@@ -12,7 +12,7 @@ Status: **planned** unless explicitly linked to implementation and passing check
 | GOS-006 | P0 | Participant RSVP and response history | [PR #7](https://github.com/olamide87/groupos/pull/7), [post-merge CI](https://github.com/olamide87/groupos/actions/runs/44228010822), [RSVP contracts](rsvps.md) | Integrated and verified |
 | GOS-007 | P0 | Date/budget/activity polls | [PR #8](https://github.com/olamide87/groupos/pull/8), [post-merge CI](https://github.com/olamide87/groupos/actions/runs/44235342664), [poll contracts](polls.md) | Integrated and verified |
 | GOS-008 | P0 | Organizer dashboard | [Merged PR #9](https://github.com/olamide87/groupos/pull/9), [final-head CI](https://github.com/olamide87/groupos/actions/runs/44669709111), [dashboard contracts](dashboard.md); squash `58243b1300bf7453d3d07d4e2d192730dd14ed64` | Integrated and verified; production release gates open |
-| GOS-009 | P1 | Coordination Intelligence rules | [Rule contract and thresholds](coordination.md); 26 API, 89 database and 8 Chromium tests passed locally | Locally verified; awaiting commit review and PR CI; not integrated |
+| GOS-009 | P1 | Coordination Intelligence rules | [PR #12](https://github.com/olamide87/groupos/pull/12), commit `da200e4850fd43c58874ad346cef48a6c3de08d4`, [CI run 46232308016](https://github.com/olamide87/groupos/actions/runs/46232308016): 26 API, 89 database and 8 Chromium tests passed (123 total); zero reported dependency vulnerabilities | Implemented and PR CI verified; awaiting integration |
 | GOS-010 | P1 | AI suggestion generation with organizer approval | No-send-without-approval tests | Planned |
 | GOS-011 | P1 | Opt-in email reminders | Consent/opt-out and delivery integration tests | Planned |
 | GOS-012 | P1 | Shareable finalized itinerary | Participant-scoped access and E2E tests | Planned |
@@ -22,6 +22,15 @@ Status: **planned** unless explicitly linked to implementation and passing check
 Verified evidence: [PR #2](https://github.com/olamide87/groupos/pull/2), commit `9e9062810be81bfeff38c98609b7e45ca7b85760`, and [successful GitHub Actions run](https://github.com/olamide87/groupos/actions/runs/43554713588). The Node.js 22 CI job passed `npm ci --no-audit --no-fund`, `npx tsc --noEmit -p apps/api/tsconfig.json`, `npm run test -w @groupos/api`, and `npm run build -w @groupos/web`.
 
 ## Next implementation task
+
+GOS-009 final-review follow-up (2026-11-29): replaced repeated snapshot scans with
+participant/poll indexes, preserving query limits, privacy selections, read-only
+repeatable-read behavior and rule output. Added mixed multi-select/empty/legacy
+ballot equivalence coverage across polls and historical invitations; overflow
+coverage remains intact. API TypeScript, 26 API unit tests and 90 disposable-database
+integration tests passed locally with zero failures/skips; migration and drift
+checks passed. Follow-up commit CI remains pending; final-head evidence is maintained on PR #12. Not integrated;
+GOS-013 operational/staging release gates remain open.
 
 GOS-009 (2026-11-27): implementing locally on `feat/gos-009-coordination-intelligence`
 from verified PR #11 merge `dfbcc3fbedfed43f30fab20ec8b8453d3cd8af11`.

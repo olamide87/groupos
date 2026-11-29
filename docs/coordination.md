@@ -26,6 +26,16 @@ historical invitations, 50 polls, 20 options per poll, 10,000 ballots and 200,00
 selections. Exceeding a bound returns 422 rather than evaluating incomplete data.
 These conservative MVP bounds are not general event capacity limits.
 
+Snapshot assembly groups invitations once by participant ID and groups ballots
+and selections by poll ID, then participant ID. Ballot rows establish respondents
+before vote selections are appended, preserving explicit empty ballots and legacy
+votes without ballot rows. Map insertion order preserves the previous assembly
+order. Participants are traversed once; poll options already arrive grouped under
+their poll, so additional indexes for those collections are unnecessary. Grouping
+is linear in the fetched rows; this does not change rule-evaluation complexity.
+All overflow checks still run before assembly, and queries, transaction isolation,
+authorization and selected fields are unchanged.
+
 `coordination-engine.ts` is pure: the caller injects an explicit timestamp; rules
 do not read clocks or databases. The API adapter serializes its typed results;
 the dashboard displays results without implementing rules. IDs are

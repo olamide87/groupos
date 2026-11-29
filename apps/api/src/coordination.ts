@@ -30,16 +30,28 @@ export function createCoordinationRouter(options: AuthOptions = {}) {
         const votes = await tx.vote.findMany({ where: { eventId: event.id }, take: 200001, select: { participantId: true, pollId: true, optionId: true } });
         if (participants.length > 200 || invitations.length > 2000 || polls.length > 50 || polls.some(p => p.options.length > 20)
             || ballots.length > 10000 || votes.length > 200000) throw new AuthError(422, 'Event exceeds coordination snapshot limits');
+        const invitationsByParticipant = new Map<string | null, typeof invitations>();
+        for (const invitation of invitations) {
+          const links = invitationsByParticipant.get(invitation.participantId) ?? [];
+          links.push(invitation); invitationsByParticipant.set(invitation.participantId, links);
+        }
+        const ballotsByPoll = new Map<string, Map<string, string[]>>();
+        const selections = (pollId: string, participantId: string) => {
+          let respondents = ballotsByPoll.get(pollId);
+          if (!respondents) { respondents = new Map(); ballotsByPoll.set(pollId, respondents); }
+          let optionIds = respondents.get(participantId);
+          if (!optionIds) { optionIds = []; respondents.set(participantId, optionIds); }
+          return optionIds;
+        };
+        // Preserve explicit empty ballots, then include legacy selections without a ballot row.
+        for (const ballot of ballots) selections(ballot.pollId, ballot.participantId);
+        for (const vote of votes) selections(vote.pollId, vote.participantId).push(vote.optionId);
         const snapshot: Snapshot = { ...event, participants: participants.map(p => {
-          const links = invitations.filter(i => i.participantId === p.id);
+          const links = invitationsByParticipant.get(p.id) ?? [];
           return { id: p.id, response: p.rsvp?.response ?? null, invited: links.length > 0,
             usableAccess: links.some(i => !i.revokedAt && i.expiresAt > at && (!i.acceptedAt || (i.session && i.session.expiresAt > at))) };
-        }), polls: polls.map(p => {
-          // Legacy selections are submitted evidence even without a PollBallot row.
-          const selected = votes.filter(v => v.pollId === p.id);
-          const respondents = new Set([...ballots.filter(b => b.pollId === p.id).map(b => b.participantId), ...selected.map(v => v.participantId)]);
-          return { ...p, ballots: [...respondents].map(participantId => ({ participantId, optionIds: selected.filter(v => v.participantId === participantId).map(v => v.optionId) })) };
-        }) };
+        }), polls: polls.map(p => ({ ...p,
+          ballots: [...(ballotsByPoll.get(p.id) ?? [])].map(([participantId, optionIds]) => ({ participantId, optionIds })) })) };
         return { eventId: event.id, evaluatedAt: at.toISOString(), insights: evaluateCoordination(snapshot, at) };
       }, { isolationLevel: 'RepeatableRead', timeout: 10000 });
       res.json(result);
