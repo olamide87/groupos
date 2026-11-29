@@ -35,6 +35,14 @@ unrelated edits do not round stored UTC timestamps to the minute.
 
 ## Privacy and UI states
 
+The [Coordination Action Center](coordination.md) derives owner-only insights from
+the current event snapshot. It displays priority, explainable reasons, relevant
+counts/polls and the last successful UTC evaluation. Review buttons open existing
+participant/poll controls with keyboard focus; nothing sends messages automatically.
+Event/invitation/poll changes observed here refresh insights. Use Refresh coordination
+after participant activity in another session. Loading and failed refreshes hide
+previous suggestions; expired authentication clears the entire private dashboard.
+
 Credentials are submitted only by the existing account form. No auth tokens or
 invitation links are stored in localStorage/sessionStorage. A newly issued link is
 shown only in its owner-authorized response view, without an anchor or prefetch;

@@ -66,6 +66,41 @@ test('organizer and participant complete event, invitation, RSVP and poll flows 
   await page.getByRole('button', { name: 'Sign out', exact: true }).click(); await expect(page).toHaveURL(/\/account$/); await page.goto('/dashboard'); await expect(page.getByRole('heading', { name: 'Sign in to continue' })).toBeVisible();
 });
 
+test('coordination updates after participant responses and removes stale insights on failure and expiry', async ({ page, browser }) => {
+  const email = await register(page); await createEvent(page, 'Coordination outing');
+  const center = page.getByRole('region', { name: 'Coordination Action Center' });
+  await expect(center.getByText('0 active coordination issues')).toBeVisible();
+  await page.getByLabel('Participant name').fill('Coordination Guest');
+  await page.getByRole('button', { name: 'Generate invitation' }).click();
+  const link = await page.getByLabel('Invitation link', { exact: true }).inputValue();
+  await expect(center.getByRole('article', { name: 'Awaiting RSVPs' })).toBeVisible();
+  const guestContext = await browser.newContext(); const guest = await guestContext.newPage();
+  try {
+    await guest.goto(link); await guest.getByRole('button', { name: 'Accept invitation', exact: true }).click();
+    await guest.getByLabel('Response', { exact: true }).selectOption('YES'); await guest.getByRole('button', { name: 'Save RSVP' }).click();
+    await expect(guest.getByText('Your response is saved.')).toBeVisible();
+    await center.getByRole('button', { name: 'Refresh coordination' }).click(); await expect(center.getByText('0 active coordination issues')).toBeVisible();
+    await guest.getByLabel('Response', { exact: true }).selectOption('MAYBE'); await guest.getByRole('button', { name: 'Save RSVP' }).click();
+    await expect(guest.getByText('Your response is saved.')).toBeVisible();
+    await page.getByLabel('Participant name').fill('Outstanding Guest'); await page.getByRole('button', { name: 'Generate invitation' }).click();
+    await expect(center.getByRole('article', { name: 'Awaiting RSVPs' })).toBeVisible();
+    await page.getByRole('button', { name: 'Polls & decisions' }).click(); // Clear invitation secret before screenshots.
+    await page.screenshot({ path: '.local/coordination-desktop.png', fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: '.local/coordination-mobile.png', fullPage: true });
+    await page.route('**/coordination', route => route.abort());
+    await center.getByRole('button', { name: 'Refresh coordination' }).click();
+    await expect(center.getByRole('alert')).toContainText('Previous suggestions have been cleared');
+    await expect(center.getByRole('article')).toHaveCount(0);
+    await page.unroute('**/coordination'); await center.getByRole('button', { name: 'Refresh coordination' }).click();
+    await expect(center.getByRole('article')).toHaveCount(1);
+    await db.authSession.updateMany({ where: { user: { email } }, data: { expiresAt: new Date(0) } });
+    await center.getByRole('button', { name: 'Refresh coordination' }).click();
+    await expect(page.getByRole('heading', { name: 'Sign in to continue' })).toBeVisible(); await expect(center).toHaveCount(0);
+  } finally { await guestContext.close(); }
+});
+
 test('mobile dashboard supports typed date and budget polls, cancellation, and keyboard navigation', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await register(page); await createEvent(page, 'Mobile outing'); await page.getByRole('button', { name: 'Polls & decisions' }).click();
   await createPoll(page, 'DATE', 'Available times?'); await createPoll(page, 'BUDGET', 'Budget preference?');

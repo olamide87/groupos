@@ -68,7 +68,7 @@ try {
   run(['--import', 'tsx', '--test', '--test-concurrency=1',
     ...(process.env.GROUPOS_AUTH_TEST_PATTERN
       ? [`--test-name-pattern=${process.env.GROUPOS_AUTH_TEST_PATTERN}`, 'test/auth.integration.ts']
-      : ['test/database.integration.ts', 'test/auth.integration.ts', 'test/events.integration.ts', 'test/invitations.integration.ts', 'test/rsvps.integration.ts', 'test/polls.integration.ts'])]);
+      : ['test/database.integration.ts', 'test/auth.integration.ts', 'test/events.integration.ts', 'test/invitations.integration.ts', 'test/rsvps.integration.ts', 'test/polls.integration.ts', 'test/coordination.integration.ts'])]);
 } finally {
   try {
     if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);

@@ -7,6 +7,7 @@ import { createOrganizerInvitationsRouter, createParticipantRouter } from './inv
 import { createOrganizerRsvpRouter, createParticipantRsvpRouter } from './rsvps.js';
 import { createOrganizerPollRouter, createParticipantPollRouter } from './polls.js';
 import { enforceProxyBoundary, type ProxyPolicy } from './proxy.js';
+import { createCoordinationRouter } from './coordination.js';
 
 export function createApp(options: AuthOptions & { proxyPolicy?: ProxyPolicy } = {}) {
   const app = express();
@@ -22,7 +23,7 @@ export function createApp(options: AuthOptions & { proxyPolicy?: ProxyPolicy } =
   app.use((_req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); });
   app.use('/api/v1/auth', createAuthRouter(options));
 
-  app.use('/api/v1/events', createOrganizerPollRouter(options), createOrganizerRsvpRouter(options), createOrganizerInvitationsRouter(options), createEventsRouter(options));
+  app.use('/api/v1/events', createCoordinationRouter(options), createOrganizerPollRouter(options), createOrganizerRsvpRouter(options), createOrganizerInvitationsRouter(options), createEventsRouter(options));
   app.use('/api/v1/participant', createParticipantPollRouter(options), createParticipantRsvpRouter(options), createParticipantRouter(options));
 
   app.get('/health', (_req, res) => {

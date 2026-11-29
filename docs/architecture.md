@@ -8,7 +8,7 @@ GroupOS is independent of AgentBook. No AgentBook services, accounts, or credent
 - **Events:** organizer-owned event creation, listing, viewing, editing and cancellation API; see [event contracts](events.md)
 - **Participation:** [secure invitations](invitations.md), participant event views, [versioned RSVP/history and organizer summaries](rsvps.md)
 - **Decisions:** [date/time availability, budget and activity polls](polls.md), organizer lifecycle/results APIs and participant voting UI
-- **Coordination Intelligence:** deterministic detection of nonresponses, conflicts, and stalled decisions; AI recommendations require organizer approval before outreach (to implement)
+- **Coordination Intelligence:** read-time deterministic rules with an injected timestamp, a read-only consistent database snapshot, owner-only serialization and a dashboard action center; see [coordination](coordination.md). AI and outreach remain unimplemented.
 - **Notifications:** email opt-in first; SMS later (to implement)
 
 ## Initial code structure
