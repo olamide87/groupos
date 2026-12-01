@@ -12,8 +12,8 @@ Status: **planned** unless explicitly linked to implementation and passing check
 | GOS-006 | P0 | Participant RSVP and response history | [PR #7](https://github.com/olamide87/groupos/pull/7), [post-merge CI](https://github.com/olamide87/groupos/actions/runs/44228010822), [RSVP contracts](rsvps.md) | Integrated and verified |
 | GOS-007 | P0 | Date/budget/activity polls | [PR #8](https://github.com/olamide87/groupos/pull/8), [post-merge CI](https://github.com/olamide87/groupos/actions/runs/44235342664), [poll contracts](polls.md) | Integrated and verified |
 | GOS-008 | P0 | Organizer dashboard | [Merged PR #9](https://github.com/olamide87/groupos/pull/9), [final-head CI](https://github.com/olamide87/groupos/actions/runs/44669709111), [dashboard contracts](dashboard.md); squash `58243b1300bf7453d3d07d4e2d192730dd14ed64` | Integrated and verified; production release gates open |
-| GOS-009 | P1 | Coordination Intelligence rules | [PR #12](https://github.com/olamide87/groupos/pull/12), commit `da200e4850fd43c58874ad346cef48a6c3de08d4`, [CI run 46232308016](https://github.com/olamide87/groupos/actions/runs/46232308016): 26 API, 89 database and 8 Chromium tests passed (123 total); zero reported dependency vulnerabilities | Implemented and PR CI verified; awaiting integration |
-| GOS-010 | P1 | AI suggestion generation with organizer approval | No-send-without-approval tests | Planned |
+| GOS-009 | P1 | Coordination Intelligence rules | [PR #12](https://github.com/olamide87/groupos/pull/12), commit `da200e4850fd43c58874ad346cef48a6c3de08d4`, [CI run 46232308016](https://github.com/olamide87/groupos/actions/runs/46232308016): 26 API, 89 database and 8 Chromium tests passed (123 total); zero reported dependency vulnerabilities | Integrated and post-merge CI verified |
+| GOS-010 | P1 | AI suggestion generation with organizer approval | [Contracts and local verification](recommendations.md); 32 API, 101 database and 11 Chromium tests passed | Locally verified; PR/CI review pending; not integrated |
 | GOS-011 | P1 | Opt-in email reminders | Consent/opt-out and delivery integration tests | Planned |
 | GOS-012 | P1 | Shareable finalized itinerary | Participant-scoped access and E2E tests | Planned |
 | GOS-013 | P0 | Security and operational readiness | [Dependency review](dependency-security.md), [merged PR #11](https://github.com/olamide87/groupos/pull/11), [post-merge CI](https://github.com/olamide87/groupos/actions/runs/45952218324), [deployment boundary](deployment.md) | Dependencies and auth/edge integrated and CI verified; operational/staging gates open; incomplete |
@@ -22,6 +22,62 @@ Status: **planned** unless explicitly linked to implementation and passing check
 Verified evidence: [PR #2](https://github.com/olamide87/groupos/pull/2), commit `9e9062810be81bfeff38c98609b7e45ca7b85760`, and [successful GitHub Actions run](https://github.com/olamide87/groupos/actions/runs/43554713588). The Node.js 22 CI job passed `npm ci --no-audit --no-fund`, `npx tsc --noEmit -p apps/api/tsconfig.json`, `npm run test -w @groupos/api`, and `npm run build -w @groupos/web`.
 
 ## Next implementation task
+
+GOS-010 final adversarial review (2026-12-01): preserved the uncommitted implementation
+and the isolated GOS-009 preview. Corrected legacy RULE provenance labeling and
+added coverage for provider configuration, byte bounds, organizer-wide limits across
+events/normalized IDs, stored-text/credential exclusion and legacy review behavior.
+Lease fencing, duplicate prevention, evidence freshness, ownership/session/CSRF checks,
+atomic decisions and audit rollback remain intact. No execution or messaging was added.
+
+Node 22.23.5/npm 10.9.8 clean npm ci installed 168 packages. Dependency graph and
+audit passed (zero vulnerabilities), Prisma validation/generation, migration upgrade
+with legacy preservation, repeat deployment, empty drift, TypeScript and web build
+passed. Final results: 32 API + 101 PostgreSQL + 11 Chromium = 144 passing tests,
+zero failures/skips. The new exact provenance assertion initially exposed a trailing
+separator for a missing legacy model; conditional rendering fixed it without weakening
+the assertion, and the complete browser suite passed afterward.
+
+Browser verification used ports 3001/4101 and a checked build-time API rewrite;
+the existing preview stayed on 3000/4100. Cleanup found zero disposable databases.
+The preview still returns HTTP 200, retains exactly its original five migrations,
+one event, 12 participants, eight RSVPs and 24 votes, and its tracked worktree is clean.
+No demonstration database migration or frontend redesign occurred. This supersedes
+the earlier commit-review-pending note; commit/push/PR preparation is authorized,
+while exact-head remote CI and engineering merge review remain required.
+The provider remains deterministic local-test only, disabled by default; real AI
+integration and all GOS-013/GOS-014 operational/release gates remain outstanding.
+
+
+GOS-009 integrated through [PR #12](https://github.com/olamide87/groupos/pull/12)
+at `d7e782323522ed947bd239fea8f63719ac06e824`.
+[Post-merge CI 46305457782](https://github.com/olamide87/groupos/actions/runs/46305457782)
+passed. Final feature head `523ae73b96b77a586864f720e13b542de263a8b2` passed
+[CI 46302329721](https://github.com/olamide87/groupos/actions/runs/46302329721):
+26 API, 90 PostgreSQL and 8 Chromium tests (124 total), zero failures/skips and
+zero reported vulnerabilities. This supersedes the historical pending notes below.
+
+GOS-010 local verification (2026-11-29): branch `feat/gos-010-ai-recommendations`
+from `d7e782323522ed947bd239fea8f63719ac06e824`. Node 22.23.5/npm 10.9.8 clean
+npm ci installed 168 packages. Dependency graph/audit passed (zero vulnerabilities).
+Prisma validation/generation, fresh migration, populated legacy upgrade including
+Recommendation preservation, repeat deployment, empty schema drift, API TypeScript
+and frontend production build passed. 30 API unit tests, 99 PostgreSQL integration
+tests and 10 Chromium scenarios passed (139 total, zero failures/skips).
+Desktop/mobile screenshots were inspected. Disposable database cleanup returned
+zero remaining databases; owned test services were stopped. The system PostgreSQL
+service was not modified. Generated Next declarations and private verification
+artifacts are excluded from the implementation diff.
+
+The first database run exposed the expected migration-list assertion needing the
+new additive migration; the first browser run exposed an encoded punctuation
+literal in a new fixture. Both were corrected and full affected suites passed.
+Initial sandbox installation was stopped before a successful network-enabled clean
+install; Prisma generation also required network access. No assertions or security
+controls were weakened. See [recommendation contracts](recommendations.md).
+No live provider, commit, PR, integration or deployment is claimed. GOS-013/GOS-014
+gates remain open; this is ready for commit review, not overall feature release.
+
 
 GOS-009 final-review follow-up (2026-11-29): replaced repeated snapshot scans with
 participant/poll indexes, preserving query limits, privacy selections, read-only

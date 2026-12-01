@@ -1,15 +1,16 @@
 import express, { type ErrorRequestHandler } from 'express';
 import cors from 'cors';
-import { createAuthRouter, type AuthOptions } from './auth/routes.js';
+import { createAuthRouter } from './auth/routes.js';
 import { AuthError, readAuthSettings } from './auth/security.js';
 import { createEventsRouter } from './events.js';
 import { createOrganizerInvitationsRouter, createParticipantRouter } from './invitations.js';
 import { createOrganizerRsvpRouter, createParticipantRsvpRouter } from './rsvps.js';
 import { createOrganizerPollRouter, createParticipantPollRouter } from './polls.js';
 import { enforceProxyBoundary, type ProxyPolicy } from './proxy.js';
+import { createRecommendationsRouter, type RecommendationOptions } from './recommendations.js';
 import { createCoordinationRouter } from './coordination.js';
 
-export function createApp(options: AuthOptions & { proxyPolicy?: ProxyPolicy } = {}) {
+export function createApp(options: RecommendationOptions & { proxyPolicy?: ProxyPolicy } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', false);
@@ -23,7 +24,7 @@ export function createApp(options: AuthOptions & { proxyPolicy?: ProxyPolicy } =
   app.use((_req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); });
   app.use('/api/v1/auth', createAuthRouter(options));
 
-  app.use('/api/v1/events', createCoordinationRouter(options), createOrganizerPollRouter(options), createOrganizerRsvpRouter(options), createOrganizerInvitationsRouter(options), createEventsRouter(options));
+  app.use('/api/v1/events', createCoordinationRouter(options), createRecommendationsRouter(options), createOrganizerPollRouter(options), createOrganizerRsvpRouter(options), createOrganizerInvitationsRouter(options), createEventsRouter(options));
   app.use('/api/v1/participant', createParticipantPollRouter(options), createParticipantRsvpRouter(options), createParticipantRouter(options));
 
   app.get('/health', (_req, res) => {

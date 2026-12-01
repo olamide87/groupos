@@ -64,6 +64,7 @@ model User {
   authVersion    Int             @default(0)
   sessions       AuthSession[]
   passwordResets PasswordReset[]
+  recommendationDecisions Recommendation[] @relation("RecommendationDecision")
 }
 
 model AuthSession {
@@ -130,6 +131,8 @@ model Event {
   participants    Participant[]
   invitations     InvitationToken[]
   polls           Poll[]
+  recommendationLease String? @db.Uuid
+  recommendationLeaseUntil DateTime? @db.Timestamptz(3)
   recommendations Recommendation[]
   audit           AuditEntry[]
 
@@ -306,6 +309,17 @@ model Recommendation {
   status    RecommendationStatus @default(PENDING)
   summary   String
   rationale String
+  evidence Json?
+  evidenceKey String? @db.VarChar(64)
+  pendingKey String? @unique @db.VarChar(64)
+  actionCategory String? @db.VarChar(40)
+  messageDraft String? @db.VarChar(2000)
+  provider String? @db.VarChar(80)
+  model String? @db.VarChar(80)
+  decidedAt DateTime? @db.Timestamptz(3)
+  decidedById String? @db.Uuid
+  decidedBy User? @relation("RecommendationDecision", fields: [decidedById], references: [id], onDelete: Restrict)
+  version Int @default(0)
   createdAt DateTime             @default(now()) @db.Timestamptz(3)
   updatedAt DateTime             @updatedAt @db.Timestamptz(3)
 

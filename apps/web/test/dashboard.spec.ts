@@ -186,3 +186,61 @@ test('poll editing preserves UTC seconds and milliseconds, including the deadlin
   const updated = await db.poll.findUniqueOrThrow({ where: { id: poll.id }, include: { options: { orderBy: { position: 'asc' } } } });
   expect(updated.closesAt?.toISOString()).toBe(deadline.toISOString()); expect(updated.options[0].startsAt?.toISOString()).toBe(start.toISOString()); expect(updated.options[0].endsAt?.toISOString()).toBe(end.toISOString());
 });
+
+
+test('recommendations require explicit generation and decisions never execute actions', async ({ page }) => {
+  await register(page); const id = await createEvent(page, 'Recommendation review');
+  const section = page.getByRole('region', { name: 'AI Recommendations', exact: true });
+  await expect(section.getByText('No saved recommendations. Generation occurs only when you request it.')).toBeVisible();
+  expect(await db.recommendation.count({ where: { eventId: id } })).toBe(0);
+  await page.getByLabel('Participant name').fill('Synthetic recommendation guest');
+  await page.getByRole('button', { name: 'Generate invitation', exact: true }).click();
+  await expect(page.getByLabel('Invitation link', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Polls & decisions' }).click();
+  await section.getByRole('button', { name: 'Generate recommendations', exact: true }).click();
+  await expect(section.getByText('Local deterministic test output \u2014 not live AI')).toBeVisible();
+  await section.getByRole('button', { name: 'Approve recommendation', exact: true }).click();
+  await expect(section.getByText('APPROVED', { exact: true })).toBeVisible();
+  expect(await db.rsvp.count({ where: { participant: { eventId: id } } })).toBe(0);
+  expect(await db.recommendation.count({ where: { eventId: id, status: 'APPROVED' } })).toBe(1);
+  await page.screenshot({ path: '.local/recommendations-desktop.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(section.getByRole('button', { name: 'Generate recommendations', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: '.local/recommendations-mobile.png' });
+  await page.route(`**/events/${id}/recommendations`, route => route.abort());
+  await section.getByRole('button', { name: 'Refresh recommendations', exact: true }).click();
+  await expect(section.getByRole('alert')).toBeVisible();
+  await expect(section.getByText('APPROVED', { exact: true })).toHaveCount(0);
+});
+
+test('recommendation replies cannot restore private cards after event switching or logout', async ({ page }) => {
+  await register(page); const id = await createEvent(page, 'Old recommendation event');
+  const section = page.getByRole('region', { name: 'AI Recommendations', exact: true });
+  await expect(section.getByText('No saved recommendations. Generation occurs only when you request it.')).toBeVisible();
+  let release!: () => void; let entered!: () => void;
+  const gate = new Promise<void>(r => { release = r; }); const ready = new Promise<void>(r => { entered = r; });
+  await page.route(`**/events/${id}/recommendations`, async route => {
+    entered(); await gate; await route.fulfill({ json: { provider: 'local-test', limit: 100, recommendations: [{ id: 'synthetic-old', summary: 'Superseded private recommendation', rationale: 'Old evidence', status: 'PENDING', version: 0, provider: 'local-test', stale: false, evidence: [] }] } });
+  });
+  await section.getByRole('button', { name: 'Refresh recommendations', exact: true }).click(); await ready;
+  await page.getByRole('button', { name: 'All events' }).click();
+  await createEvent(page, 'New recommendation event'); release();
+  await expect(page.getByText('Superseded private recommendation')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page).toHaveURL(/\/account$/); await expect(page.getByRole('region', { name: 'AI Recommendations', exact: true })).toHaveCount(0);
+});
+
+
+test('legacy rule recommendations retain provenance and cannot be approved without evidence', async ({ page }) => {
+  await register(page); const eventId = await createEvent(page, 'Legacy recommendation review');
+  const legacy = await db.recommendation.create({ data: { eventId, source: 'RULE', summary: 'Legacy deterministic suggestion', rationale: 'Historical rule evidence' } });
+  const section = page.getByRole('region', { name: 'AI Recommendations', exact: true });
+  await section.getByRole('button', { name: 'Refresh recommendations', exact: true }).click();
+  await expect(section.getByText('Deterministic rule recommendation', { exact: true })).toBeVisible();
+  await expect(section.getByText('AI output: legacy', { exact: true })).toHaveCount(0);
+  await expect(section.getByRole('button', { name: 'Approve recommendation', exact: true })).toBeDisabled();
+  await section.getByRole('button', { name: 'Dismiss recommendation', exact: true }).click();
+  await expect(section.getByText('DISMISSED', { exact: true })).toBeVisible();
+  expect((await db.recommendation.findUniqueOrThrow({ where: { id: legacy.id } })).source).toBe('RULE');
+});

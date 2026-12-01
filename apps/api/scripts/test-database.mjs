@@ -50,6 +50,7 @@ try {
       await legacy.query('INSERT INTO "User" (id,email,name,"updatedAt") VALUES ($1,$2,$3,NOW())', [owner, `legacy-${name}@example.test`, 'Legacy organizer']);
       const eventId = randomUUID(); const participantId = randomUUID();
       await legacy.query('INSERT INTO "Event" (id,"organizerId",title,"updatedAt") VALUES ($1,$2,$3,NOW())', [eventId, owner, 'Pre-auth event']);
+      await legacy.query('INSERT INTO "Recommendation" (id,"eventId",source,summary,rationale,"updatedAt") VALUES ($1,$2,\'RULE\',\'Legacy recommendation\',\'Preserved evidence\',NOW())', [randomUUID(), eventId]);
       await legacy.query('INSERT INTO "Participant" (id,"eventId","displayName","updatedAt") VALUES ($1,$2,$3,NOW())', [participantId, eventId, 'Legacy participant']);
       await legacy.query('INSERT INTO "Rsvp" ("participantId",response,"updatedAt") VALUES ($1,\'MAYBE\',NOW())', [participantId]);
       await legacy.query('INSERT INTO "RsvpHistory" (id,"participantId",response) VALUES ($1,$2,\'MAYBE\')', [randomUUID(), participantId]);
@@ -68,7 +69,7 @@ try {
   run(['--import', 'tsx', '--test', '--test-concurrency=1',
     ...(process.env.GROUPOS_AUTH_TEST_PATTERN
       ? [`--test-name-pattern=${process.env.GROUPOS_AUTH_TEST_PATTERN}`, 'test/auth.integration.ts']
-      : ['test/database.integration.ts', 'test/auth.integration.ts', 'test/events.integration.ts', 'test/invitations.integration.ts', 'test/rsvps.integration.ts', 'test/polls.integration.ts', 'test/coordination.integration.ts'])]);
+      : ['test/database.integration.ts', 'test/auth.integration.ts', 'test/events.integration.ts', 'test/invitations.integration.ts', 'test/rsvps.integration.ts', 'test/polls.integration.ts', 'test/coordination.integration.ts', 'test/recommendations.integration.ts'])]);
 } finally {
   try {
     if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
