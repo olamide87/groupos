@@ -120,3 +120,10 @@ status is tracked in [the GOS-013 review](dependency-security.md).
 Browser automation does not replace release security remediation or verification
 of a real production deployment. GOS-008 was integrated in PR #9; production
 readiness remains separately gated.
+
+## Recommendation review
+
+The [AI Recommendations panel](recommendations.md) offers explicit generation and
+approve/dismiss decisions, provenance and supporting evidence. Local test output
+is labeled, stale evidence blocks approval, and errors remove actionable cards.
+Approval records a decision only; nothing is sent or executed.

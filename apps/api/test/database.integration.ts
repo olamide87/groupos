@@ -26,7 +26,7 @@ const rejectsCode = (promise: Promise<unknown>, code: string) => assert.rejects(
 test('migration chain applies once, preserves pre-auth data and creates all domain tables', async () => {
   const rows = await db.$queryRaw<Array<{ migration_name: string; finished_at: Date | null }>>`
     SELECT migration_name, finished_at FROM "_prisma_migrations" WHERE rolled_back_at IS NULL`;
-  assert.deepEqual(rows.map(row => row.migration_name).sort(), ['20261114000000_initial', '20261114010000_organizer_auth', '20261115020000_participant_sessions', '20261115030000_rsvp_history', '20261117000000_participant_polls']);
+  assert.deepEqual(rows.map(row => row.migration_name).sort(), ['20261114000000_initial', '20261114010000_organizer_auth', '20261115020000_participant_sessions', '20261115030000_rsvp_history', '20261117000000_participant_polls', '20261130000000_recommendations']);
   assert.ok(rows.every(row => row.finished_at));
   const legacy = await db.user.findFirstOrThrow({ where: { email: { startsWith: 'legacy-groupos_test_' } }, include: { events: true } });
   assert.equal(legacy.passwordHash, null);

@@ -6,6 +6,7 @@ import { Confirm, EventForm, Notice, Pager } from './forms';
 import Participants from './participants';
 import Polls from './polls';
 import Coordination from './coordination';
+import Recommendations from './recommendations';
 import './dashboard.css';
 
 type User = { id: string; name: string };
@@ -57,6 +58,7 @@ function EventOverview({ id, back }: { id: string; back: () => void }) {
     <section className="panel overview" aria-label="Event overview"><div><h2>At a glance</h2><p className="preserve-lines">{event.description || 'Add a description to help your group plan.'}</p><p>Starts: {dateLabel(event.startsAt)} · Ends: {dateLabel(event.endsAt)} <small>(your local time)</small></p></div>{event.status !== 'CANCELLED' && <Confirm title="Cancel event" detail="This preserves responses but revokes invitations and stops participation. It cannot be reopened." action={() => api(`/events/${id}/cancel`, 'POST', {})} done={refresh} />}</section>
     {counts && <section aria-label="RSVP summary" className="stats"><div className="stat"><strong>{rate}%</strong><span>RSVP participation</span><small>{responded} of {counts.total} responded</small></div>{(['YES', 'MAYBE', 'NO', 'pending'] as const).map(key => <div className="stat" key={key}><strong>{counts[key]}</strong><span>{key === 'pending' ? 'Outstanding RSVPs' : key}</span></div>)}</section>}
     {!loading && <Coordination eventId={id} revision={revision + coordinationRevision} select={setTab} />}
+    {!loading && <Recommendations eventId={id} revision={revision + coordinationRevision} />}
     <nav id="event-sections" tabIndex={-1} className="tabs" aria-label="Event sections"><button aria-pressed={tab === 'participants'} onClick={() => setTab('participants')}>Participants & RSVPs</button><button aria-pressed={tab === 'polls'} onClick={() => setTab('polls')}>Polls & decisions</button></nav>
     {tab === 'participants' ? <Participants event={event} revision={revision} changed={refresh} /> : <Polls event={event} changed={() => setCoordinationRevision(v => v + 1)} />}
   </fieldset>}</>;

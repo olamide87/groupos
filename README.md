@@ -118,3 +118,11 @@ deployment configured by this change; production provisioning, credentials,
 backups, monitoring and migration approval remain release work.
 
 See [database design and security boundaries](docs/database.md).
+
+### Organizer recommendations
+
+See [GOS-010 contracts](docs/recommendations.md). Generation is disabled by default.
+For local development only, set `RECOMMENDATION_PROVIDER=local-test` to use labeled
+deterministic fixtures. There is no live provider adapter or external credential.
+Apply the additive migration with `npm run db:migrate -w @groupos/api` against
+your local development database. Approval never sends or executes anything.

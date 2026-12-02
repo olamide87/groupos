@@ -26,7 +26,7 @@ export function sessionToken(req: Request, settings: AuthSettings): string | und
   return validToken(value) ? value : undefined;
 }
 
-export async function authenticate(req: Request, db: PrismaClient, settings: AuthSettings) {
+export async function authenticate(req: Request, db: Pick<PrismaClient, 'authSession'>, settings: AuthSettings) {
   const token = sessionToken(req, settings);
   if (!token) throw new AuthError(401, 'Sign in to continue');
   const session = await db.authSession.findUnique({ where: { tokenHash: hashToken(token) }, include: { user: true } });

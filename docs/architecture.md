@@ -8,7 +8,7 @@ GroupOS is independent of AgentBook. No AgentBook services, accounts, or credent
 - **Events:** organizer-owned event creation, listing, viewing, editing and cancellation API; see [event contracts](events.md)
 - **Participation:** [secure invitations](invitations.md), participant event views, [versioned RSVP/history and organizer summaries](rsvps.md)
 - **Decisions:** [date/time availability, budget and activity polls](polls.md), organizer lifecycle/results APIs and participant voting UI
-- **Coordination Intelligence:** read-time deterministic rules with an injected timestamp, a read-only consistent database snapshot, owner-only serialization and a dashboard action center; see [coordination](coordination.md). AI and outreach remain unimplemented.
+- **Coordination Intelligence:** read-time deterministic rules with an injected timestamp, a read-only consistent database snapshot, owner-only serialization and a dashboard action center; see [coordination](coordination.md). Organizer-reviewed recommendations reuse this evidence through a minimized provider boundary; see [recommendations](recommendations.md). Outreach remains unimplemented.
 - **Notifications:** email opt-in first; SMS later (to implement)
 
 ## Initial code structure
@@ -16,7 +16,7 @@ GroupOS is independent of AgentBook. No AgentBook services, accounts, or credent
 - `apps/api`: Express and TypeScript REST API; health endpoint implemented
 - `apps/web`: Next.js and React frontend; landing, organizer account and invitation acceptance pages
 - PostgreSQL/Prisma schema, versioned migrations and a managed API client provide the persistence foundation; see [database design](database.md).
-- Organizer authentication and an explicit recovery delivery command are implemented; see [authentication](authentication.md). Event CRUD is available through the [organizer API](events.md). [Invitation exchange and participant event reads](invitations.md), RSVP writes/history, organizer response summaries and participant polls are implemented. The [organizer dashboard](dashboard.md) consumes these APIs through the same-origin proxy. General background jobs and AI integration remain planned.
+- Organizer authentication and an explicit recovery delivery command are implemented; see [authentication](authentication.md). Event CRUD is available through the [organizer API](events.md). [Invitation exchange and participant event reads](invitations.md), RSVP writes/history, organizer response summaries and participant polls are implemented. The [organizer dashboard](dashboard.md) consumes these APIs through the same-origin proxy. General background jobs and real AI provider integration remain planned; the recommendation boundary currently supplies a labeled deterministic local-test provider.
 
 ## Security principles
 
@@ -31,3 +31,7 @@ Dependency security and toolchain constraints are tracked in the
 [GOS-013 review](dependency-security.md). CI verifies the full dependency graph
 and npm audit in addition to functional checks; a green audit does not establish
 production operational readiness.
+
+GOS-010 adds evidence-fingerprinted, versioned recommendation decisions and an event
+generation lease. Provider calls occur outside transactions; final writes use the
+shared event lock and transactional audit. Approval never executes an action.
