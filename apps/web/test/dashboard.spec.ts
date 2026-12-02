@@ -244,3 +244,23 @@ test('legacy rule recommendations retain provenance and cannot be approved witho
   await expect(section.getByText('DISMISSED', { exact: true })).toBeVisible();
   expect((await db.recommendation.findUniqueOrThrow({ where: { id: legacy.id } })).source).toBe('RULE');
 });
+
+
+test('recommendation history pagination preserves access to older pending decisions', async ({ page }) => {
+  await register(page); const eventId = await createEvent(page, 'Recommendation history');
+  const pending = await db.recommendation.create({ data: { eventId, source: 'RULE', summary: 'Older pending decision', rationale: 'Synthetic history' } });
+  await db.recommendation.createMany({ data: Array.from({ length: 101 }, (_, n) => ({ eventId, source: 'RULE' as const, status: 'APPROVED' as const,
+    summary: `Newer history ${n}`, rationale: 'Synthetic history', createdAt: new Date(Date.now() + 10000) })) });
+  const section = page.getByRole('region', { name: 'AI Recommendations', exact: true });
+  await section.getByRole('button', { name: 'Refresh recommendations', exact: true }).click();
+  await expect(section.getByRole('heading', { name: 'Older pending decision', exact: true })).toHaveCount(0);
+  await section.getByRole('button', { name: 'Older recommendations', exact: true }).click();
+  await expect(section.getByRole('heading', { name: 'Older pending decision', exact: true })).toBeVisible();
+  await expect(section.getByRole('button', { name: 'Older recommendations', exact: true })).toHaveCount(0);
+  await section.getByRole('button', { name: 'Newest recommendations', exact: true }).click();
+  await expect(section.getByRole('heading', { name: 'Older pending decision', exact: true })).toHaveCount(0);
+  await section.getByRole('button', { name: 'Older recommendations', exact: true }).click();
+  await section.getByRole('button', { name: 'Dismiss recommendation', exact: true }).click();
+  await expect(section.getByRole('button', { name: 'Older recommendations', exact: true })).toBeVisible();
+  expect((await db.recommendation.findUniqueOrThrow({ where: { id: pending.id } })).status).toBe('DISMISSED');
+});

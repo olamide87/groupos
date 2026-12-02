@@ -53,8 +53,13 @@ Event gains a UUID generation lease and expiry. Existing enums remain unchanged.
 
 All routes are organizer-owned under `/api/v1/events/:eventId/recommendations`:
 
-- GET lists the latest 100 rows in stable descending creation/ID order, provenance,
-  stale flags and provider availability. No query filters are accepted.
+- GET lists up to 100 rows in stable descending creation/ID order, provenance,
+  stale flags and provider availability. `nextCursor` is the last returned row ID
+  when another page exists; pass it as `?cursor=<uuid>` to reach older pending
+  decisions. Each query fetches at most 101 rows plus one event-scoped cursor
+  lookup. Invalid or cross-event cursors return 400; other filters are rejected.
+  Concurrent inserts do not shift older pages. The dashboard offers older/newest
+  navigation and returns to the newest page after a decision or generation.
 - POST `/generate` takes `{}`. Only active OPEN events qualify. Generation requires
   an explicit click, never a dashboard load. Persistent fixed-window limits allow
   20 attempts per organizer and five per event per hour, including failures.
@@ -137,3 +142,31 @@ creating any database or starting browsers, to avoid sending test requests to an
 unrelated local application. Defaults remain 4100/3000 for CI. Both listeners bind
 to loopback; tests create only random `groupos_test_*` databases and never migrate
 `groupos_demo_gos009` or adopt/stop preview processes.
+
+
+## Final follow-up: evidence and transaction boundaries
+
+All existing-event API evidence mutations take the same Event FOR UPDATE lock:
+event timing/status edits and cancellation; participant creation and invitation
+issuance/reissue/revocation/acceptance; RSVP updates; poll creation, edits,
+closure/cancellation and ballot submission. Recommendation persistence and decisions
+also take that lock. A writer committed before acquisition is included in the
+subsequent freshness check; a writer waiting behind approval may change evidence
+after approval. Approval does not freeze future event changes. New-event creation
+has no existing recommendations. Expired participant-session cleanup deletes only
+already-expired sessions and does not restore usable access.
+
+Organizer logout/password reset do not acquire the Event lock. Authentication is
+rechecked after lock acquisition (and after provider completion), but session/user
+rows are not held locked through commit: invalidation committed before the recheck is
+rejected; invalidation after that read can overlap an in-flight decision. Expiration
+is assessed at the check timestamp, not guaranteed through commit. No stronger
+revocation-at-commit or wall-clock serialization guarantee is claimed.
+
+The coordination engine sorts insight IDs, affected participant IDs and aggregate
+option counts with deterministic tie breakers. Consequently evidenceKey receives
+canonical engine output even when participant, poll, option and ballot rows arrive
+in different orders. Evaluation time is omitted; meaningful membership, vote or
+option changes still invalidate affected evidence. Regressions cover these cases,
+old pending history access, and an observed PostgreSQL Event lock wait followed by
+stale approval rejection and no approval audit write.

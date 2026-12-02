@@ -152,3 +152,54 @@ test('recommendations API: provider context excludes stored text, identity and c
     for (const secret of [injection, 'Other private text', f.event.id, f.p.id, f.owner.id, f.owner.email, f.token, f.invitation.tokenHash, 'private@example.test']) assert.ok(!captured.includes(secret));
   } finally { provider = localProvider; }
 });
+
+
+test('recommendations API: bounded history keeps old pending decisions accessible with stable cursors', async () => {
+  const f = await fixture();
+  const pending = (await request(f, '/generate', {})).body.recommendations[0];
+  const createdAt = new Date(Date.now() + 10000);
+  await db.recommendation.createMany({ data: Array.from({ length: 101 }, (_, n) => ({ eventId: f.event.id, source: 'RULE' as const,
+    status: 'DISMISSED' as const, summary: `History ${n}`, rationale: 'Synthetic', createdAt })) });
+  const first = (await request(f)).body;
+  assert.equal(first.recommendations.length, 100); assert.ok(first.nextCursor);
+  assert.ok(!first.recommendations.some((r: any) => r.id === pending.id));
+  await db.recommendation.create({ data: { eventId: f.event.id, source: 'RULE', summary: 'New arrival', rationale: 'Synthetic', createdAt: new Date(createdAt.getTime() + 1000) } });
+  const second = (await request(f, `?cursor=${first.nextCursor}`)).body;
+  assert.equal(second.recommendations.length, 2); assert.equal(second.nextCursor, null);
+  assert.equal(new Set([...first.recommendations, ...second.recommendations].map(r => r.id)).size, 102);
+  assert.ok(second.recommendations.some((r: any) => r.id === pending.id && !r.stale));
+  assert.ok((await db.recommendation.findUniqueOrThrow({ where: { id: pending.id } })).pendingKey);
+  const other = await fixture();
+  assert.equal((await request(other, `?cursor=${first.nextCursor}`)).status, 400);
+  assert.equal((await request(f, '?cursor=invalid')).status, 400);
+  assert.equal((await request(f, '?cursor=x&cursor=y')).status, 400);
+  assert.equal((await request(f, `/${pending.id}/approve`, { version: 0 })).status, 200);
+  assert.equal((await db.recommendation.findUniqueOrThrow({ where: { id: pending.id } })).pendingKey, null);
+});
+
+test('recommendations API: approval waits for the event lock and rejects evidence committed by its holder', async () => {
+  const f = await fixture(); const row = (await request(f, '/generate', {})).body.recommendations[0];
+  let entered!: () => void; let release!: () => void;
+  const locked = new Promise<void>(resolve => { entered = resolve; });
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const writer = db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${f.event.id}::uuid FOR UPDATE`;
+    await tx.rsvp.create({ data: { participantId: f.p.id, response: 'YES' } });
+    entered(); await gate;
+  }, { timeout: 15000 });
+  await locked;
+  const decision = request(f, `/${row.id}/approve`, { version: 0 });
+  try {
+    // Observe an actual PostgreSQL lock wait, not an elapsed-time assumption.
+    let waiting = false;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const locks = await db.$queryRaw<{ waiting: boolean }[]>`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%"Event"%FOR UPDATE%') AS waiting`;
+      if (locks[0].waiting) { waiting = true; break; }
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    assert.ok(waiting, 'approval must wait on the shared event lock');
+  } finally { release(); await writer; }
+  assert.equal((await decision).status, 409);
+  assert.equal((await db.recommendation.findUniqueOrThrow({ where: { id: row.id } })).status, 'PENDING');
+  assert.equal(await db.auditEntry.count({ where: { entityId: row.id, action: 'recommendation.approve' } }), 0);
+});

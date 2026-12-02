@@ -12,8 +12,8 @@ Status: **planned** unless explicitly linked to implementation and passing check
 | GOS-006 | P0 | Participant RSVP and response history | [PR #7](https://github.com/olamide87/groupos/pull/7), [post-merge CI](https://github.com/olamide87/groupos/actions/runs/44228010822), [RSVP contracts](rsvps.md) | Integrated and verified |
 | GOS-007 | P0 | Date/budget/activity polls | [PR #8](https://github.com/olamide87/groupos/pull/8), [post-merge CI](https://github.com/olamide87/groupos/actions/runs/44235342664), [poll contracts](polls.md) | Integrated and verified |
 | GOS-008 | P0 | Organizer dashboard | [Merged PR #9](https://github.com/olamide87/groupos/pull/9), [final-head CI](https://github.com/olamide87/groupos/actions/runs/44669709111), [dashboard contracts](dashboard.md); squash `58243b1300bf7453d3d07d4e2d192730dd14ed64` | Integrated and verified; production release gates open |
-| GOS-009 | P1 | Coordination Intelligence rules | [PR #12](https://github.com/olamide87/groupos/pull/12), commit `da200e4850fd43c58874ad346cef48a6c3de08d4`, [CI run 46232308016](https://github.com/olamide87/groupos/actions/runs/46232308016): 26 API, 89 database and 8 Chromium tests passed (123 total); zero reported dependency vulnerabilities | Integrated and post-merge CI verified |
-| GOS-010 | P1 | AI suggestion generation with organizer approval | [Contracts and local verification](recommendations.md); 32 API, 101 database and 11 Chromium tests passed | Locally verified; PR/CI review pending; not integrated |
+| GOS-009 | P1 | Coordination Intelligence rules | [PR #12](https://github.com/olamide87/groupos/pull/12), merge `d7e782323522ed947bd239fea8f63719ac06e824`, [post-merge CI 46305457782](https://github.com/olamide87/groupos/actions/runs/46305457782); 26 API, 90 database and 8 Chromium tests (124 total), zero vulnerabilities | Integrated and post-merge CI verified |
+| GOS-010 | P1 | AI suggestion generation with organizer approval | [PR #13](https://github.com/olamide87/groupos/pull/13), head `cc17c1734f6c5f0d3fab58f86b401fa1af5f6802`, [CI 46588053693](https://github.com/olamide87/groupos/actions/runs/46588053693): 32 API, 101 database, 11 Chromium tests (144 total), zero vulnerabilities; [contracts](recommendations.md) | PR head CI verified; follow-up locally verified; exact-head publication CI required; not integrated |
 | GOS-011 | P1 | Opt-in email reminders | Consent/opt-out and delivery integration tests | Planned |
 | GOS-012 | P1 | Shareable finalized itinerary | Participant-scoped access and E2E tests | Planned |
 | GOS-013 | P0 | Security and operational readiness | [Dependency review](dependency-security.md), [merged PR #11](https://github.com/olamide87/groupos/pull/11), [post-merge CI](https://github.com/olamide87/groupos/actions/runs/45952218324), [deployment boundary](deployment.md) | Dependencies and auth/edge integrated and CI verified; operational/staging gates open; incomplete |
@@ -22,6 +22,23 @@ Status: **planned** unless explicitly linked to implementation and passing check
 Verified evidence: [PR #2](https://github.com/olamide87/groupos/pull/2), commit `9e9062810be81bfeff38c98609b7e45ca7b85760`, and [successful GitHub Actions run](https://github.com/olamide87/groupos/actions/runs/43554713588). The Node.js 22 CI job passed `npm ci --no-audit --no-fund`, `npx tsc --noEmit -p apps/api/tsconfig.json`, `npm run test -w @groupos/api`, and `npm run build -w @groupos/web`.
 
 ## Next implementation task
+
+GOS-010 independent-review follow-up (2026-12-01): added bounded recommendation
+history cursors and dashboard navigation so older pending keys remain decidable.
+Added reordered-snapshot fingerprint, observed Event-lock contention, pagination,
+and browser history regressions; documented the separate session-invalidation race
+boundary. Node 22.23.5/npm 10.9.8 clean install, dependency graph, zero-vulnerability
+audit, Prisma validation/generation, populated migration upgrade, repeat deployment,
+empty drift, API TypeScript and web production build passed. All 33 API unit,
+103 PostgreSQL integration and 12 Chromium tests passed (148 total), zero failures
+or skips. Initial redirected Prisma generation exited 1 without a useful diagnostic;
+a direct retry succeeded. No schema/dependency changes. Test databases were removed;
+preview HTTP checks remained 200, with its original five migrations, one event,
+12 participants, eight RSVPs and 24 votes. Generated Next declarations were excluded.
+At local review these seven-file changes were uncommitted; PR CI above covers
+only the original remote head. Publication requires separate exact-head CI. No integration/deployment is claimed.
+Deterministic local-test output is still the only provider; real AI and existing
+GOS-013/GOS-014 release gates remain outstanding.
 
 GOS-010 final adversarial review (2026-12-01): preserved the uncommitted implementation
 and the isolated GOS-009 preview. Corrected legacy RULE provenance labeling and

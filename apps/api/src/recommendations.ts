@@ -25,7 +25,7 @@ export function createRecommendationsRouter(options: RecommendationOptions = {})
   const check = (req: Request, res: Response) => {
     res.set('Cache-Control', 'no-store');
     if (!uuid.test(req.params.eventId)) throw new AuthError(404, 'Event not found');
-    if (Object.keys(req.query).length) throw new AuthError(400, 'Unsupported recommendation filter');
+    if (Object.keys(req.query).some(key => req.method !== 'GET' || key !== 'cursor')) throw new AuthError(400, 'Unsupported recommendation filter');
     return { eventId: req.params.eventId.toLowerCase(), organizerId: res.locals.organizer.id as string };
   };
   async function lock(tx: Prisma.TransactionClient, eventId: string, organizerId: string, active = true) {
@@ -37,14 +37,21 @@ export function createRecommendationsRouter(options: RecommendationOptions = {})
   }
   router.get('/:eventId/recommendations', ...guard, action(async (req, res) => {
     const { eventId, organizerId } = check(req, res);
+    const cursor = req.query.cursor;
+    if (cursor !== undefined && (typeof cursor !== 'string' || !uuid.test(cursor))) throw new AuthError(400, 'Invalid recommendation cursor');
     const result = await database().$transaction(async tx => {
       await tx.$executeRaw`SET TRANSACTION READ ONLY`;
       const snapshot = await acquireCoordination(tx, eventId, organizerId);
-      const rows = await tx.recommendation.findMany({ where: { eventId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 });
-      return rows.map(row => ({ ...row, stale: !fresh(row, snapshot.insights) }));
+      const anchor = cursor === undefined ? null : await tx.recommendation.findFirst({ where: { id: cursor as string, eventId }, select: { id: true, createdAt: true } });
+      if (cursor !== undefined && !anchor) throw new AuthError(400, 'Invalid recommendation cursor');
+      const rows = await tx.recommendation.findMany({ where: { eventId, ...(anchor ? { OR: [
+        { createdAt: { lt: anchor.createdAt } }, { createdAt: anchor.createdAt, id: { lt: anchor.id } },
+      ] } : {}) }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 101 });
+      return { recommendations: rows.slice(0, 100).map(row => ({ ...row, stale: !fresh(row, snapshot.insights) })),
+        nextCursor: rows.length > 100 ? rows[99].id : null };
     }, { isolationLevel: 'RepeatableRead', timeout: 10000 });
     let mode = 'disabled'; try { mode = provider()?.name ?? mode; } catch { mode = 'unavailable'; }
-    res.json({ recommendations: result, provider: mode, limit: 100 });
+    res.json({ ...result, provider: mode, limit: 100 });
   }));
   router.post('/:eventId/recommendations/generate', ...guard, action(async (req, res) => {
     const { eventId, organizerId } = check(req, res);
