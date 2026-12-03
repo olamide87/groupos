@@ -1,4 +1,5 @@
 'use client';
+import { Button, Card, Feedback } from '../components/ui';
 
 import { useEffect, useRef, useState } from 'react';
 type Option = { id: string; label: string; startsAt: string | null; endsAt: string | null; amountMinor: number | null; currency: string | null };
@@ -27,7 +28,7 @@ function VotingForm({ poll, path, refresh }: { poll: Poll; path: string; refresh
       <legend>{poll.question}</legend>
       <p>{poll.kind === 'DATE' ? 'Select every time you are available, or leave all unchecked if none work.' : 'Select one preference.'}</p>
       <p>{poll.ballot.version > 0 || poll.ballot.optionIds.length ? 'Your saved choices are shown below.' : 'You have not voted yet.'}</p>
-      {poll.options.map(option => <label key={option.id} style={{ display: 'block', marginBottom: '0.75rem' }}>
+      {poll.options.map(option => <label key={option.id} className="choice">
         <input type={poll.kind === 'DATE' ? 'checkbox' : 'radio'} name={poll.id} checked={selected.includes(option.id)} onChange={event => {
           pending.current = null;
           setSelected(poll.kind === 'DATE' ? (event.target.checked ? [...selected, option.id] : selected.filter(id => id !== option.id)) : [option.id]);
@@ -35,11 +36,11 @@ function VotingForm({ poll, path, refresh }: { poll: Poll; path: string; refresh
         {option.startsAt && option.endsAt && <span> — {new Date(option.startsAt).toLocaleString()} to {new Date(option.endsAt).toLocaleString()} (your local time)</span>}
         {option.amountMinor !== null && option.currency && <span> — {new Intl.NumberFormat(undefined, { style: 'currency', currency: option.currency }).format(option.amountMinor / 100)}</span>}
       </label>)}
-      {poll.canVote && <button type="submit" disabled={(poll.kind !== 'DATE' && !selected.length) || busy}>{busy ? 'Saving…' : 'Save vote'}</button>}
+      {poll.canVote && <Button variant="primary" type="submit" disabled={(poll.kind !== 'DATE' && !selected.length) || busy}>{busy ? 'Saving…' : 'Save vote'}</Button>}
     </fieldset>
     {!poll.canVote && <p>This poll is {poll.status === 'CANCELLED' ? 'cancelled' : 'closed for voting'}.</p>}
     {poll.closesAt && <p>Closes: {new Date(poll.closesAt).toLocaleString()}</p>}
-    <p role="status" aria-live="polite">{message}</p>
+    <Feedback>{message}</Feedback>
   </form>;
 }
 
@@ -53,13 +54,13 @@ export default function PollsPanel({ eventId }: { eventId: string }) {
     setPolls((await response.json()).polls); setReady(true); setMessage('');
   }
   useEffect(() => { load().catch(error => setMessage(error.message)); }, [eventId, offset]);
-  return <section aria-labelledby="polls-title">
+  return <Card aria-labelledby="polls-title">
     <h2 id="polls-title">Your preferences</h2>
     {ready && !polls.length && <p>No polls on this page.</p>}
     {polls.map(poll => <VotingForm key={poll.id} poll={poll} path={path} refresh={load} />)}
-    <p role="status" aria-live="polite">{message}</p>
-    <button type="button" onClick={() => load().catch(error => setMessage(error.message))}>Refresh polls</button>{' '}
-    {offset > 0 && <button type="button" onClick={() => setOffset(offset - 20)}>Previous polls</button>}{' '}
-    {polls.length === 20 && <button type="button" onClick={() => setOffset(offset + 20)}>More polls</button>}
-  </section>;
+    <Feedback>{message}</Feedback>
+    <Button type="button" onClick={() => load().catch(error => setMessage(error.message))}>Refresh polls</Button>{' '}
+    {offset > 0 && <Button type="button" onClick={() => setOffset(offset - 20)}>Previous polls</Button>}{' '}
+    {polls.length === 20 && <Button type="button" onClick={() => setOffset(offset + 20)}>More polls</Button>}
+  </Card>;
 }

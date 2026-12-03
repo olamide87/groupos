@@ -1,4 +1,5 @@
 'use client';
+import { AppHeader, Button, Container, Feedback, Heading } from '../components/ui';
 
 import { useEffect, useRef, useState } from 'react';
 import RsvpPanel from './rsvp-panel';
@@ -41,8 +42,8 @@ export default function Invitation() {
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to accept invitation.'); }
     finally { setBusy(false); }
   }
-  return <main style={{ maxWidth: 640, margin: '8vh auto', padding: 24, fontFamily: 'system-ui', lineHeight: 1.6 }}>
-    <h1>{details?.event.title ?? 'Your GroupOS invitation'}</h1>
+  return <><AppHeader /><Container id="content" size="reading">
+    <Heading>{details?.event.title ?? 'Your GroupOS invitation'}</Heading>
     {details && <section>
       <p>Welcome, {details.participant.displayName}.</p>
       <p>{details.event.description}</p><p>{details.event.location ?? 'Location to be decided'}</p>
@@ -50,7 +51,7 @@ export default function Invitation() {
       <RsvpPanel eventId={eventId} open={details.event.status === 'OPEN'} />
       <PollsPanel eventId={eventId} />
     </section>}
-    <p role="status" aria-live="polite">{message}</p>
-    {token && <button disabled={busy} onClick={accept}>{busy ? 'Accepting…' : 'Accept invitation'}</button>}
-  </main>;
+    <Feedback>{message}</Feedback>
+    {token && <Button variant="primary" disabled={busy} onClick={accept}>{busy ? 'Accepting…' : 'Accept invitation'}</Button>}
+  </Container></>;
 }

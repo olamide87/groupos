@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { AppHeader, Button, Container, Feedback, Field, Heading, Navigation } from '../components/ui';
 
 type Mode = 'login' | 'signup' | 'forgot' | 'reset';
 type User = { id: string; email: string; name: string };
@@ -58,23 +59,22 @@ export default function Account() {
 
   const title = { login: 'Welcome back', signup: 'Create your organizer account', forgot: 'Recover your account', reset: 'Choose a new password' }[mode];
   const button = { login: 'Sign in', signup: 'Create account', forgot: 'Send reset instructions', reset: 'Update password' }[mode];
-  return <main style={{ maxWidth: 480, margin: '8vh auto', padding: 24, fontFamily: 'system-ui', lineHeight: 1.6 }}>
-    <Link href="/">GroupOS</Link>
-    <h1>{user ? `Welcome, ${user.name}` : title}</h1>
-    {checking ? <p>Checking your session…</p> : user ? <section>
+  return <><AppHeader /><Container id="content" size="compact">
+    <Heading>{user ? `Welcome, ${user.name}` : title}</Heading>
+    {checking ? <Feedback>Checking your session…</Feedback> : user ? <section>
       <p>Signed in as {user.email}.</p><p><Link href="/dashboard">Open organizer dashboard</Link></p>
-      <button disabled={busy} onClick={logout}>Sign out</button>
+      <Button disabled={busy} onClick={logout}>Sign out</Button>
     </section> : <>
-      <form key={mode} onSubmit={submit} style={{ display: 'grid', gap: 16 }}>
-        {mode === 'signup' && <label>Name<input name="name" autoComplete="name" required maxLength={120} style={{ display: 'block', width: '100%', padding: 10, boxSizing: 'border-box' }} /></label>}
-        {mode !== 'reset' && <label>Email<input name="email" type="email" autoComplete="email" required maxLength={254} style={{ display: 'block', width: '100%', padding: 10, boxSizing: 'border-box' }} /></label>}
-        {mode !== 'forgot' && <><label>Password<input name="password" type="password" required minLength={15} maxLength={128} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} aria-describedby="password-hint" style={{ display: 'block', width: '100%', padding: 10, boxSizing: 'border-box' }} /></label><small id="password-hint">Use 15–128 characters. Spaces and password managers are welcome.</small></>}
-        <button disabled={busy} type="submit" style={{ padding: 12 }}>{busy ? 'Please wait…' : button}</button>
+      <form key={mode} onSubmit={submit}>
+        {mode === 'signup' && <Field label="Name" name="name" autoComplete="name" required maxLength={120} />}
+        {mode !== 'reset' && <Field label="Email" name="email" type="email" autoComplete="email" required maxLength={254} />}
+        {mode !== 'forgot' && <><Field label="Password" name="password" type="password" required minLength={15} maxLength={128} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} aria-describedby="password-hint" /><small id="password-hint">Use 15–128 characters. Spaces and password managers are welcome.</small></>}
+        <Button variant="primary" disabled={busy} type="submit">{busy ? 'Please wait…' : button}</Button>
       </form>
-      <nav aria-label="Account options" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 24 }}>
-        {(['login', 'signup', 'forgot'] as Mode[]).filter(value => value !== mode).map(value => <button key={value} disabled={busy} onClick={() => { setMode(value); setMessage(''); }}>{({ login: 'Sign in', signup: 'Create account', forgot: 'Forgot password?', reset: '' })[value]}</button>)}
-      </nav>
+      <Navigation aria-label="Account options" className="account-options">
+        {(['login', 'signup', 'forgot'] as Mode[]).filter(value => value !== mode).map(value => <Button key={value} disabled={busy} onClick={() => { setMode(value); setMessage(''); }}>{({ login: 'Sign in', signup: 'Create account', forgot: 'Forgot password?', reset: '' })[value]}</Button>)}
+      </Navigation>
     </>}
-    <p role="status" aria-live="polite">{message}</p>
-  </main>;
+    <Feedback>{message}</Feedback>
+  </Container></>;
 }

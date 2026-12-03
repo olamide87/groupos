@@ -1,4 +1,5 @@
 'use client';
+import { Button, Card, Feedback } from '../components/ui';
 
 import { useEffect, useRef, useState } from 'react';
 type Choice = 'YES' | 'NO' | 'MAYBE';
@@ -39,18 +40,18 @@ export default function RsvpPanel({ eventId, open }: { eventId: string; open: bo
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to save. Retry to confirm the result.'); }
     finally { setBusy(false); }
   }
-  return <section aria-labelledby="rsvp-title">
+  return <Card aria-labelledby="rsvp-title">
     <h2 id="rsvp-title">Your RSVP</h2>
     <p>Current response: {current?.response ?? 'Not yet responded'}</p>
     {current && canRespond && <form onSubmit={event => { event.preventDefault(); save(); }}>
       <label htmlFor="rsvp-response">Response</label> <select id="rsvp-response" value={choice} disabled={busy} onChange={event => { setChoice(event.target.value as Choice); pending.current = null; }}>
         <option value="YES">Yes</option><option value="NO">No</option><option value="MAYBE">Maybe</option>
-      </select> <button disabled={busy} type="submit">{busy ? 'Saving…' : 'Save RSVP'}</button>
+      </select> <Button variant="primary" disabled={busy} type="submit">{busy ? 'Saving…' : 'Save RSVP'}</Button>
     </form>}
     {!canRespond && <p>This event no longer accepts RSVP changes.</p>}
-    <p role="status" aria-live="polite">{message}</p>
+    <Feedback>{message}</Feedback>
     <h3>Response history</h3>
     {rows.length ? <ol>{rows.map(row => <li key={row.id}>{row.response} — {new Date(row.recordedAt).toLocaleString()}</li>)}</ol> : <p>No responses recorded yet.</p>}
     {rows.length === 100 && <p>Showing the first 100 history entries.</p>}
-  </section>;
+  </Card>;
 }

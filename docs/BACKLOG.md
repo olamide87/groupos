@@ -13,7 +13,7 @@ Status: **planned** unless explicitly linked to implementation and passing check
 | GOS-007 | P0 | Date/budget/activity polls | [PR #8](https://github.com/olamide87/groupos/pull/8), [post-merge CI](https://github.com/olamide87/groupos/actions/runs/44235342664), [poll contracts](polls.md) | Integrated and verified |
 | GOS-008 | P0 | Organizer dashboard | [Merged PR #9](https://github.com/olamide87/groupos/pull/9), [final-head CI](https://github.com/olamide87/groupos/actions/runs/44669709111), [dashboard contracts](dashboard.md); squash `58243b1300bf7453d3d07d4e2d192730dd14ed64` | Integrated and verified; production release gates open |
 | GOS-009 | P1 | Coordination Intelligence rules | [PR #12](https://github.com/olamide87/groupos/pull/12), merge `d7e782323522ed947bd239fea8f63719ac06e824`, [post-merge CI 46305457782](https://github.com/olamide87/groupos/actions/runs/46305457782); 26 API, 90 database and 8 Chromium tests (124 total), zero vulnerabilities | Integrated and post-merge CI verified |
-| GOS-010 | P1 | AI suggestion generation with organizer approval | [PR #13](https://github.com/olamide87/groupos/pull/13), head `cc17c1734f6c5f0d3fab58f86b401fa1af5f6802`, [CI 46588053693](https://github.com/olamide87/groupos/actions/runs/46588053693): 32 API, 101 database, 11 Chromium tests (144 total), zero vulnerabilities; [contracts](recommendations.md) | PR head CI verified; follow-up locally verified; exact-head publication CI required; not integrated |
+| GOS-010 | P1 | AI suggestion generation with organizer approval | [Merged PR #13](https://github.com/olamide87/groupos/pull/13), merge `84f65a8b7968f21198ffa13175af416a70c2da01`, [post-merge CI 46796560789](https://github.com/olamide87/groupos/actions/runs/46796560789): 33 API, 103 database, 12 Chromium tests (148 total), zero failures/skips/vulnerabilities | Integrated and verified; deterministic test provider only; real AI integration open |
 | GOS-011 | P1 | Opt-in email reminders | Consent/opt-out and delivery integration tests | Planned |
 | GOS-012 | P1 | Shareable finalized itinerary | Participant-scoped access and E2E tests | Planned |
 | GOS-013 | P0 | Security and operational readiness | [Dependency review](dependency-security.md), [merged PR #11](https://github.com/olamide87/groupos/pull/11), [post-merge CI](https://github.com/olamide87/groupos/actions/runs/45952218324), [deployment boundary](deployment.md) | Dependencies and auth/edge integrated and CI verified; operational/staging gates open; incomplete |
@@ -206,3 +206,52 @@ GOS-007 PR verification: [CI passed](https://github.com/olamide87/groupos/action
 - Never push secrets, run destructive database migrations, contact real invitees, incur paid-service charges, merge to main, or deploy production without explicit approval.
 - Keep each PR scoped to one backlog item where practical.
 - Update this file with commit/PR/CI evidence rather than optimistic completion claims.
+
+
+## Mobile UX workstream
+
+| ID | Scope | Status |
+| --- | --- | --- |
+| UX-001 | Shared mobile-first design system; [tokens and usage](design-system.md) | Implemented and locally verified; remote PR CI and integration pending; not deployed |
+| UX-002 | Participant invitation, RSVP and voting experience | Planned |
+| UX-003 | Organizer dashboard and navigation | Planned |
+| UX-004 | Action Center hierarchy | Planned |
+| UX-005 | Homepage and onboarding | Planned |
+| UX-006 | Accessibility and responsive verification | Planned; broader assistive technology/device acceptance remains open |
+| UX-007 | Controlled pilot | Planned; explicit owner approval required |
+
+UX-001 starts from verified merge `84f65a8b7968f21198ffa13175af416a70c2da01`.
+Historical GOS-010 pending-integration notes above are superseded by its integrated
+row and post-merge CI evidence. Real provider integration and all GOS-013/GOS-014
+production readiness, retention, recovery delivery and staging acceptance gates
+remain open. No UX-002, GOS-011, live AI or deployment work has begun.
+
+
+UX-001 verification (2026-12-02): resumed existing work without replacing it, using
+project-specific Node 22.23.5/npm 10.9.8 from LocalAppData/GroupOS/tools. Clean npm ci
+installed 168 packages; dependency graph and audit passed with zero vulnerabilities.
+Prisma validation/generation, populated migration upgrade, repeated deployment,
+empty drift, API TypeScript and frontend production build passed. All 33 API unit,
+103 PostgreSQL integration and 15 Chromium tests passed (151 total), zero failures,
+skips or cancellations. Three UX browser tests supplement the original 12; existing
+assertions were preserved. After screenshot review, corrected dashboard tab spacing
+and participant form/refresh spacing, added spacing assertions and reran the build
+and all 15 Chromium tests successfully. No backend, schema, dependency or lockfile
+changes were made.
+
+Representative home, account, dashboard, invitation and RSVP/voting views passed
+320/375/390/430/768/1024/1440px overflow, clipping and 44px target checks. Keyboard
+skip/focus order, accessible names/descriptions, announcements, reduced motion,
+contrast, long unbroken event titles and explicit empty date ballots passed.
+Before/after synthetic screenshots and a review gallery are ignored local artifacts
+in `.local/ux001/`; desktop/mobile screenshots were visually inspected. The zoom
+check uses 200% CSS layout scaling, not browser-menu zoom or a full accessibility
+certification. Real-device/browser and screen-reader acceptance remains UX-006.
+
+Test runners removed their disposable databases and owned services (zero remaining
+`groupos_test_*` databases). The isolated GOS-009 prototype still responds HTTP 200
+on 3000/4100, retains five migrations, one event, 12 participants, eight RSVPs and
+24 votes, and its tracked worktree is clean. Generated Next declarations were
+excluded. At local verification changes were uncommitted and unpushed. Publication requires
+exact-head PR CI and independent engineering review; no integration, deployment
+or production acceptance is claimed.

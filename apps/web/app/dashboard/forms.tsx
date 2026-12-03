@@ -1,8 +1,9 @@
 'use client';
 import { useId, useState, type FormEvent } from 'react';
+import { Feedback } from '../components/ui';
 import { api, messageOf, type Outing } from './api';
 
-export function Notice({ message }: { message: string }) { return <p className="notice" role="status" aria-live="polite">{message}</p>; }
+export function Notice({ message }: { message: string }) { return <Feedback tone="warning">{message}</Feedback>; }
 export function Pager({ offset, count, size = 20, change }: { offset: number; count: number; size?: number; change: (value: number) => void }) {
   return <nav className="actions" aria-label="Pagination"><button disabled={!offset} onClick={() => change(offset - size)}>Previous</button><span>Page {offset / size + 1}</span><button disabled={count < size} onClick={() => change(offset + size)}>Next</button></nav>;
 }
