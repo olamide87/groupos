@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
+import './design-system.css';
 
-export const metadata = { title: 'GroupOS', description: 'Plan together. Decide faster.' };
+export const metadata = { title: 'GroupOS', description: 'Less chasing. More doing.' };
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="en"><body style={{ fontFamily: 'system-ui, sans-serif', margin: 0, background: '#f7f8fb', color: '#14213d' }}>{children}</body></html>;
+  return <html lang="en"><body>{children}</body></html>;
 }

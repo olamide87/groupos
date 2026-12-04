@@ -264,3 +264,155 @@ test('recommendation history pagination preserves access to older pending decisi
   await expect(section.getByRole('button', { name: 'Older recommendations', exact: true })).toBeVisible();
   expect((await db.recommendation.findUniqueOrThrow({ where: { id: pending.id } })).status).toBe('DISMISSED');
 });
+
+
+test('design system responsive synthetic surfaces', async ({ page, browser }) => {
+  const phase = 'after';
+  async function capture(view: Page, name: string) {
+    for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
+      await view.setViewportSize({ width, height: 900 });
+      expect(await view.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} overflow at ${width}`).toBe(true);
+      const controls = view.locator('button:visible, select:visible, input:visible, nav a:visible');
+      for (const control of await controls.all()) {
+        const metrics = await control.evaluate(el => {
+          const choice = el.matches('input[type=checkbox],input[type=radio]');
+          const box = (choice ? el.closest('label')! : el).getBoundingClientRect();
+          return { left: box.left, right: box.right, width: box.width, height: box.height };
+        });
+        expect(metrics.width, `${name} touch width`).toBeGreaterThanOrEqual(44);
+        expect(metrics.height, `${name} touch height`).toBeGreaterThanOrEqual(44);
+        expect(metrics.left).toBeGreaterThanOrEqual(0); expect(metrics.right).toBeLessThanOrEqual(width + 1);
+      }
+      if (width === 390 || width === 1440) await view.screenshot({ path: `.local/ux001/${phase}-${name}-${width}.png`, fullPage: true });
+    }
+  }
+  await page.goto('/'); await capture(page, 'home');
+  await page.goto('/account'); await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible(); await capture(page, 'account');
+  await register(page); const eventId = await createEvent(page, 'Synthetic weekend outing');
+  await page.getByLabel('Participant name').fill('Synthetic Guest');
+  await page.getByRole('button', { name: 'Generate invitation', exact: true }).click();
+  await expect(page.getByLabel('Invitation link', { exact: true })).toBeVisible();
+  const link = await page.getByLabel('Invitation link', { exact: true }).inputValue();
+  await page.getByRole('button', { name: 'Polls & decisions' }).click();
+  await createPoll(page, 'DATE', 'When can you join?');
+  await capture(page, 'dashboard');
+  expect(await page.locator('.tabs').evaluate(el => parseFloat(getComputedStyle(el).gap))).toBeGreaterThanOrEqual(8);
+  const context = await browser.newContext(); const guest = await context.newPage();
+  try {
+    await guest.goto(link); await expect(guest.getByRole('button', { name: 'Accept invitation', exact: true })).toBeVisible();
+    await expect(guest.getByText('Synthetic weekend outing', { exact: true })).toHaveCount(0);
+    await expect(guest.getByRole('status')).toHaveText('Accept this invitation to view your outing.');
+    await expect(guest.getByRole('status')).toHaveClass(/tone-info/);
+    await capture(guest, 'invitation');
+    await guest.getByRole('button', { name: 'Accept invitation', exact: true }).click();
+    await expect(guest.getByText('Welcome, Synthetic Guest.')).toBeVisible();
+    await expect(guest.getByRole('button', { name: 'Save vote', exact: true })).toBeVisible();
+    await capture(guest, 'participant');
+    const fieldset = await guest.getByRole('group', { name: 'When can you join?', exact: true }).boundingBox();
+    const refresh = await guest.getByRole('button', { name: 'Refresh polls', exact: true }).boundingBox();
+    expect(refresh!.y - (fieldset!.y + fieldset!.height)).toBeGreaterThanOrEqual(12);
+    await expect(guest.getByText('You have not voted yet.')).toBeVisible();
+    await guest.getByRole('button', { name: 'Save vote', exact: true }).click();
+    await expect(guest.getByText('Your saved choices are shown below.')).toBeVisible();
+    await expect(guest.getByRole('status').filter({ hasText: 'Your vote is saved.' })).toHaveClass(/tone-success/);
+    await guest.getByRole('button', { name: 'Save RSVP', exact: true }).click();
+    await expect(guest.getByRole('status').filter({ hasText: 'Your response is saved.' })).toHaveClass(/tone-success/);
+    expect(await db.pollBallot.count({ where: { eventId, version: 1 } })).toBe(1);
+    expect(await db.vote.count({ where: { eventId } })).toBe(0);
+    // Long unbroken user content must wrap without clipping navigation or actions.
+    await db.event.update({ where: { id: eventId }, data: { title: 'Synthetic'.repeat(20) } });
+    await page.getByRole('button', { name: 'Refresh event', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Synthetic'.repeat(20), exact: true })).toBeVisible();
+    for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  } finally { await context.close(); }
+});
+
+
+test('shared controls support keyboard focus, labelled fields, announcements and reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/account');
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  await page.keyboard.press('Tab'); await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+  await page.keyboard.press('Enter'); await expect(page.locator('main')).toBeFocused();
+  await page.keyboard.press('Tab'); await expect(page.getByLabel('Email', { exact: true })).toBeFocused();
+  expect(await page.getByLabel('Email', { exact: true }).evaluate(el => getComputedStyle(el).outlineStyle)).toBe('solid');
+  await page.keyboard.press('Tab'); await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
+  await expect(page.getByLabel('Password', { exact: true })).toHaveAccessibleDescription(/15.*128 characters/);
+  await page.keyboard.press('Tab'); await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeFocused();
+  expect(await page.getByRole('button', { name: 'Sign in', exact: true }).evaluate(el => getComputedStyle(el).transitionDuration)).toBe('0s');
+  await page.route('**/api/v1/auth/login', route => route.fulfill({ status: 401, json: { error: 'Invalid credentials' } }));
+  await page.getByLabel('Email', { exact: true }).fill('synthetic@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('Synthetic testing password 2468!');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('Invalid credentials');
+  await expect(page.getByRole('main').getByRole('alert')).toHaveAttribute('aria-live', 'assertive');
+  await page.getByLabel('Email', { exact: true }).fill('');
+  await page.getByLabel('Password', { exact: true }).fill('');
+  // CSS 200% zoom exercises Chromium layout scaling, separately from narrow viewport reflow.
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.evaluate(() => { document.body.style.zoom = '2'; });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  await page.screenshot({ path: '.local/ux001/after-account-200-percent.png', fullPage: true });
+});
+
+test('design token foregrounds and control boundaries meet contrast thresholds', async ({ page }) => {
+  await page.goto('/');
+  const values = await page.evaluate(() => {
+    const css = getComputedStyle(document.documentElement);
+    const keys = ['ink','canvas','surface','muted','primary','accent','success','success-bg','warning','warning-bg','error','error-bg','info','info-bg','control-border','focus-color'];
+    return Object.fromEntries(keys.map(key => [key, css.getPropertyValue(`--${key}`).trim()]));
+  });
+  const luminance = (hex: string) => {
+    const rgb = hex.replace('#','').match(/../g)!.map(channel => parseInt(channel, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+    return .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2];
+  };
+  for (const [fg,bg,minimum] of [
+    ['ink','canvas',4.5], ['ink','surface',4.5], ['muted','surface',4.5], ['muted','canvas',4.5],
+    ['surface','primary',4.5], ['primary','surface',4.5], ['ink','accent',4.5],
+    ['success','success-bg',4.5], ['warning','warning-bg',4.5], ['error','error-bg',4.5], ['info','info-bg',4.5],
+    ['control-border','surface',3], ['focus-color','surface',3], ['focus-color','canvas',3],
+  ] as const) {
+    const a = luminance(values[fg]), b = luminance(values[bg]);
+    expect((Math.max(a,b) + .05) / (Math.min(a,b) + .05), `${fg} on ${bg}`).toBeGreaterThanOrEqual(minimum);
+  }
+  const primary = page.getByRole('link', { name: 'Sign in or create an organizer account' });
+  expect(await primary.evaluate(el => ({ foreground: getComputedStyle(el).color, background: getComputedStyle(el).backgroundColor })))
+    .toEqual({ foreground: 'rgb(255, 255, 255)', background: 'rgb(17, 94, 89)' });
+});
+
+
+test('semantic feedback keeps stable announcement channels and clears stale messages', async ({ page }) => {
+  await page.goto('/account');
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled();
+  const alert = page.getByRole('main').getByRole('alert'); const status = page.getByRole('status');
+  await expect(alert).toHaveText(''); await expect(status).toHaveText('');
+  const alertNode = await alert.elementHandle(); const statusNode = await status.elementHandle();
+  await page.route('**/api/v1/auth/login', route => route.fulfill({ status: 401, json: { error: 'Invalid credentials' } }));
+  await page.getByLabel('Email', { exact: true }).fill('synthetic@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('Synthetic testing password 2468!');
+  await page.getByLabel('Password', { exact: true }).press('Enter');
+  await expect(alert).toHaveText('Invalid credentials'); await expect(alert).toHaveClass(/tone-error/);
+  await expect(alert).toHaveAttribute('aria-live', 'assertive'); await expect(alert).toHaveAttribute('aria-atomic', 'true');
+  await expect(status).toHaveText(''); await expect(page.getByText('Invalid credentials', { exact: true })).toHaveCount(1);
+  await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
+  await page.getByLabel('Email', { exact: true }).fill(''); await page.getByLabel('Password', { exact: true }).fill('');
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: `.local/ux001/after-authentication-error-${width}.png`, fullPage: true });
+  }
+  await page.getByRole('button', { name: 'Forgot password?', exact: true }).click();
+  await expect(alert).toHaveText(''); await expect(status).toHaveText('');
+  const generic = 'If the account exists, recovery instructions will be sent.';
+  await page.route('**/api/v1/auth/forgot', route => route.fulfill({ status: 200, json: { message: generic } }));
+  await page.getByLabel('Email', { exact: true }).fill('synthetic@example.test');
+  await page.getByRole('button', { name: 'Send reset instructions', exact: true }).click();
+  await expect(status).toHaveText(generic); await expect(status).toHaveClass(/tone-success/);
+  await expect(status).toHaveAttribute('aria-live', 'polite'); await expect(status).toHaveAttribute('aria-atomic', 'true');
+  await expect(alert).toHaveText(''); await expect(page.getByText(generic, { exact: true })).toHaveCount(1);
+  expect(await alertNode!.evaluate(el => el === document.querySelector('main [role=alert]'))).toBe(true);
+  expect(await statusNode!.evaluate(el => el === document.querySelector('[role=status]'))).toBe(true);
+});

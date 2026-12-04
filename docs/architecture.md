@@ -35,3 +35,14 @@ production operational readiness.
 GOS-010 adds evidence-fingerprinted, versioned recommendation decisions and an event
 generation lease. Provider calls occur outside transactions; final writes use the
 shared event lock and transactional audit. Approval never executes an action.
+
+
+## Shared frontend foundation (UX-001)
+
+The root layout imports centralized CSS design tokens and native-control defaults.
+Typed primitives in `apps/web/app/components/ui.tsx` provide buttons, fields,
+feedback, cards, badges, headings, containers and the application header/navigation.
+Account, participant and representative organizer views reuse them; dashboard CSS
+retains only page composition. See [design system](design-system.md). Existing
+client state, requests, server authorization and invitation boundaries are unchanged.
+No new dependency, database change or live provider is introduced.
