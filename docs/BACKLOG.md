@@ -212,7 +212,7 @@ GOS-007 PR verification: [CI passed](https://github.com/olamide87/groupos/action
 
 | ID | Scope | Status |
 | --- | --- | --- |
-| UX-001 | Shared mobile-first design system; [tokens and usage](design-system.md) | Implemented and locally verified; remote PR CI and integration pending; not deployed |
+| UX-001 | Shared mobile-first design system; [tokens and usage](design-system.md) | PR #14 baseline CI verified; semantic feedback correction locally verified; final-head CI and integration pending; not deployed |
 | UX-002 | Participant invitation, RSVP and voting experience | Planned |
 | UX-003 | Organizer dashboard and navigation | Planned |
 | UX-004 | Action Center hierarchy | Planned |
@@ -255,3 +255,26 @@ on 3000/4100, retains five migrations, one event, 12 participants, eight RSVPs a
 excluded. At local verification changes were uncommitted and unpushed. Publication requires
 exact-head PR CI and independent engineering review; no integration, deployment
 or production acceptance is claimed.
+
+
+UX-001 semantic feedback follow-up (2026-12-03): PR #14 original head
+`d8d4b711cea0c665cf98f4dc012b853bf4d70367` passed
+[CI 47019081548](https://github.com/olamide87/groupos/actions/runs/47019081548)
+with 151 tests. Typed outcome state now gives errors, successes, informational
+instructions and recoverable conflicts explicit tones. Stable polite/assertive
+regions are mounted empty before population, with one visible message and no
+programmatic focus movement. Generic auth/recovery messages and request contracts
+are unchanged. The added browser regression verifies stable nodes, clearing,
+semantic treatment and keyboard focus; existing privacy/empty-ballot tests remain.
+
+Full local verification on Node 22.23.5/npm 10.9.8 passed: clean npm ci, npm ls --all,
+zero-vulnerability audit, Prisma validation/generation, migration upgrade/repeat
+application and empty drift, API TypeScript, frontend build, 33 API + 103 database
+and 16 Chromium tests = 152 passing, zero failures or skips in the final runs.
+Initial browser runs identified test-selector overlap with Next's route announcer
+and native disabled-button focus behavior; assertions were scoped to main content
+and keyboard submission from the enabled password field. All 16 tests then passed.
+Updated synthetic desktop/mobile screenshots remain ignored in `.local/ux001/`;
+visual inspection found no overflow or control/layout regression. Screen-reader
+speech is not verified. UX-001 awaits exact-head CI and integration; GOS-013/014
+release gates and formal MVP acceptance remain open. No deployment is claimed.

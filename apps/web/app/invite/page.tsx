@@ -1,5 +1,5 @@
 'use client';
-import { AppHeader, Button, Container, Feedback, Heading } from '../components/ui';
+import { AppHeader, Button, Container, Feedback, Heading, type FeedbackState } from '../components/ui';
 
 import { useEffect, useRef, useState } from 'react';
 import RsvpPanel from './rsvp-panel';
@@ -10,13 +10,13 @@ export default function Invitation() {
   const [eventId, setEventId] = useState('');
   const [token, setToken] = useState('');
   const [details, setDetails] = useState<Details | null>(null);
-  const [message, setMessage] = useState('Loading invitation…');
+  const [feedback, setFeedback] = useState<FeedbackState>({ message: 'Loading invitation…', tone: 'info' });
   const [busy, setBusy] = useState(false);
   const initialized = useRef(false);
   async function view(id: string) {
     const response = await fetch(`/api/v1/participant/events/${encodeURIComponent(id)}`, { cache: 'no-store' });
     if (!response.ok) throw new Error('Access is unavailable. Ask your organizer for a new invitation.');
-    setDetails(await response.json()); setMessage('');
+    setDetails(await response.json()); setFeedback({ message: '', tone: 'info' });
   }
   useEffect(() => {
     if (initialized.current) return;
@@ -27,9 +27,9 @@ export default function Invitation() {
     setEventId(id); setToken(raw);
     // Do not auto-consume links (mail scanners/prefetch and React effect replay).
     window.history.replaceState(null, '', `/invite${id ? `?event=${encodeURIComponent(id)}` : ''}`);
-    if (raw) setMessage('Accept this invitation to view your outing.');
-    else if (id) view(id).catch(error => setMessage(error.message));
-    else setMessage('Open the invitation link shared by your organizer.');
+    if (raw) setFeedback({ message: 'Accept this invitation to view your outing.', tone: 'info' });
+    else if (id) view(id).catch(error => setFeedback({ message: error.message, tone: 'error' }));
+    else setFeedback({ message: 'Open the invitation link shared by your organizer.', tone: 'info' });
   }, []);
   async function accept() {
     if (busy) return;
@@ -39,7 +39,7 @@ export default function Invitation() {
         headers: { 'Content-Type': 'application/json', 'X-GroupOS-Request': '1' }, body: JSON.stringify({ token }) });
       if (!response.ok) throw new Error('This invitation is unavailable or has already been used. Ask your organizer for a new link.');
       setToken(''); await view(eventId);
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to accept invitation.'); }
+    } catch (error) { setFeedback({ message: error instanceof Error ? error.message : 'Unable to accept invitation.', tone: 'error' }); }
     finally { setBusy(false); }
   }
   return <><AppHeader /><Container id="content" size="reading">
@@ -51,7 +51,7 @@ export default function Invitation() {
       <RsvpPanel eventId={eventId} open={details.event.status === 'OPEN'} />
       <PollsPanel eventId={eventId} />
     </section>}
-    <Feedback>{message}</Feedback>
+    <Feedback tone={feedback.tone}>{feedback.message}</Feedback>
     {token && <Button variant="primary" disabled={busy} onClick={accept}>{busy ? 'Accepting…' : 'Accept invitation'}</Button>}
   </Container></>;
 }

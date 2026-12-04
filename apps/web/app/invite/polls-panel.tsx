@@ -1,5 +1,5 @@
 'use client';
-import { Button, Card, Feedback } from '../components/ui';
+import { Button, Card, Feedback, type FeedbackState } from '../components/ui';
 
 import { useEffect, useRef, useState } from 'react';
 type Option = { id: string; label: string; startsAt: string | null; endsAt: string | null; amountMinor: number | null; currency: string | null };
@@ -8,19 +8,19 @@ type Submission = { optionIds: string[]; expectedVersion: number; expectedPollVe
 
 function VotingForm({ poll, path, refresh }: { poll: Poll; path: string; refresh: () => Promise<void> }) {
   const [selected, setSelected] = useState(poll.ballot.optionIds);
-  const [busy, setBusy] = useState(false); const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false); const [feedback, setFeedback] = useState<FeedbackState>({ message: '', tone: 'info' });
   const pending = useRef<Submission | null>(null);
   useEffect(() => { setSelected(poll.ballot.optionIds); pending.current = null; }, [poll.ballot.version, poll.version]);
   async function save() {
     if (busy || (poll.kind !== 'DATE' && !selected.length)) return;
-    setBusy(true); setMessage('');
+    setBusy(true); setFeedback({ message: '', tone: 'info' });
     try {
       pending.current ??= { optionIds: selected, expectedVersion: poll.ballot.version, expectedPollVersion: poll.version, requestId: crypto.randomUUID() };
       const response = await fetch(`${path}/${poll.id}/vote`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-GroupOS-Request': '1' }, body: JSON.stringify(pending.current) });
-      if (response.status === 409) { pending.current = null; await refresh(); setMessage('The poll or your vote changed. Review before submitting again.'); return; }
+      if (response.status === 409) { pending.current = null; await refresh(); setFeedback({ message: 'The poll or your vote changed. Review before submitting again.', tone: 'warning' }); return; }
       if (!response.ok) throw new Error('Unable to vote. Access may have expired or the poll may be unavailable.');
-      pending.current = null; await refresh(); setMessage('Your vote is saved.');
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to save. Retry to confirm.'); }
+      pending.current = null; await refresh(); setFeedback({ message: 'Your vote is saved.', tone: 'success' });
+    } catch (error) { setFeedback({ message: error instanceof Error ? error.message : 'Unable to save. Retry to confirm.', tone: 'error' }); }
     finally { setBusy(false); }
   }
   return <form onSubmit={event => { event.preventDefault(); save(); }}>
@@ -40,26 +40,26 @@ function VotingForm({ poll, path, refresh }: { poll: Poll; path: string; refresh
     </fieldset>
     {!poll.canVote && <p>This poll is {poll.status === 'CANCELLED' ? 'cancelled' : 'closed for voting'}.</p>}
     {poll.closesAt && <p>Closes: {new Date(poll.closesAt).toLocaleString()}</p>}
-    <Feedback>{message}</Feedback>
+    <Feedback tone={feedback.tone}>{feedback.message}</Feedback>
   </form>;
 }
 
 export default function PollsPanel({ eventId }: { eventId: string }) {
   const [polls, setPolls] = useState<Poll[]>([]); const [offset, setOffset] = useState(0);
-  const [message, setMessage] = useState('Loading polls…'); const [ready, setReady] = useState(false);
+  const [feedback, setFeedback] = useState<FeedbackState>({ message: 'Loading polls…', tone: 'info' }); const [ready, setReady] = useState(false);
   const path = `/api/v1/participant/events/${encodeURIComponent(eventId)}/polls`;
   async function load() {
     const response = await fetch(`${path}?offset=${offset}`, { cache: 'no-store' });
     if (!response.ok) { setPolls([]); setReady(false); throw new Error('Unable to load polls. Ask the organizer for a new invitation if your access expired.'); }
-    setPolls((await response.json()).polls); setReady(true); setMessage('');
+    setPolls((await response.json()).polls); setReady(true); setFeedback({ message: '', tone: 'info' });
   }
-  useEffect(() => { load().catch(error => setMessage(error.message)); }, [eventId, offset]);
+  useEffect(() => { load().catch(error => setFeedback({ message: error.message, tone: 'error' })); }, [eventId, offset]);
   return <Card aria-labelledby="polls-title">
     <h2 id="polls-title">Your preferences</h2>
     {ready && !polls.length && <p>No polls on this page.</p>}
     {polls.map(poll => <VotingForm key={poll.id} poll={poll} path={path} refresh={load} />)}
-    <Feedback>{message}</Feedback>
-    <Button type="button" onClick={() => load().catch(error => setMessage(error.message))}>Refresh polls</Button>{' '}
+    <Feedback tone={feedback.tone}>{feedback.message}</Feedback>
+    <Button type="button" onClick={() => load().catch(error => setFeedback({ message: error.message, tone: 'error' }))}>Refresh polls</Button>{' '}
     {offset > 0 && <Button type="button" onClick={() => setOffset(offset - 20)}>Previous polls</Button>}{' '}
     {polls.length === 20 && <Button type="button" onClick={() => setOffset(offset + 20)}>More polls</Button>}
   </Card>;

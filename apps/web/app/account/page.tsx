@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { AppHeader, Button, Container, Feedback, Field, Heading, Navigation } from '../components/ui';
+import { AppHeader, Button, Container, Feedback, Field, Heading, Navigation, type FeedbackState } from '../components/ui';
 
 type Mode = 'login' | 'signup' | 'forgot' | 'reset';
 type User = { id: string; email: string; name: string };
@@ -11,7 +11,7 @@ export default function Account() {
   const [mode, setMode] = useState<Mode>('login');
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState('');
-  const [message, setMessage] = useState('');
+  const [feedback, setFeedback] = useState<FeedbackState>({ message: '', tone: 'info' });
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(true);
   useEffect(() => {
@@ -23,7 +23,7 @@ export default function Account() {
     }
     fetch('/api/v1/auth/me', { cache: 'no-store' })
       .then(async response => { if (response.ok && !reset) setUser((await response.json()).user); })
-      .catch(() => setMessage('Unable to reach GroupOS. Please try again.'))
+      .catch(() => setFeedback({ message: 'Unable to reach GroupOS. Please try again.', tone: 'error' }))
       .finally(() => setChecking(false));
   }, []);
 
@@ -31,7 +31,7 @@ export default function Account() {
     event.preventDefault();
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form));
-    setBusy(true); setMessage('');
+    setBusy(true); setFeedback({ message: '', tone: 'info' });
     try {
       const response = await fetch(`/api/v1/auth/${mode}`, { method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-GroupOS-Request': '1' },
@@ -39,10 +39,10 @@ export default function Account() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? 'Unable to complete this request');
       if (data.user) { setUser(data.user); window.location.assign('/dashboard'); }
-      setMessage(data.message ?? 'You are signed in.');
+      setFeedback({ message: data.message ?? 'You are signed in.', tone: 'success' });
       form.reset();
       if (mode === 'signup' || mode === 'reset') { setMode('login'); setToken(''); }
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to complete this request'); }
+    } catch (error) { setFeedback({ message: error instanceof Error ? error.message : 'Unable to complete this request', tone: 'error' }); }
     finally { setBusy(false); }
   }
 
@@ -52,8 +52,8 @@ export default function Account() {
       const response = await fetch('/api/v1/auth/logout', { method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-GroupOS-Request': '1' }, body: '{}' });
       if (!response.ok) throw new Error('Unable to sign out. Please try again.');
-      setUser(null); setMode('login'); setMessage('You are signed out.');
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to sign out'); }
+      setUser(null); setMode('login'); setFeedback({ message: 'You are signed out.', tone: 'success' });
+    } catch (error) { setFeedback({ message: error instanceof Error ? error.message : 'Unable to sign out', tone: 'error' }); }
     finally { setBusy(false); }
   }
 
@@ -72,9 +72,9 @@ export default function Account() {
         <Button variant="primary" disabled={busy} type="submit">{busy ? 'Please wait…' : button}</Button>
       </form>
       <Navigation aria-label="Account options" className="account-options">
-        {(['login', 'signup', 'forgot'] as Mode[]).filter(value => value !== mode).map(value => <Button key={value} disabled={busy} onClick={() => { setMode(value); setMessage(''); }}>{({ login: 'Sign in', signup: 'Create account', forgot: 'Forgot password?', reset: '' })[value]}</Button>)}
+        {(['login', 'signup', 'forgot'] as Mode[]).filter(value => value !== mode).map(value => <Button key={value} disabled={busy} onClick={() => { setMode(value); setFeedback({ message: '', tone: 'info' }); }}>{({ login: 'Sign in', signup: 'Create account', forgot: 'Forgot password?', reset: '' })[value]}</Button>)}
       </Navigation>
     </>}
-    <Feedback>{message}</Feedback>
+    <Feedback tone={feedback.tone}>{feedback.message}</Feedback>
   </Container></>;
 }

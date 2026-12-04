@@ -1,5 +1,5 @@
 "use client";
-import { useId, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import Link from 'next/link';
 const classes = (...values: (string | undefined)[]) => values.filter(Boolean).join(' ');
 export function Button({ variant = 'secondary', className, type = 'button', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'destructive' }) {
@@ -16,9 +16,16 @@ export type Tone = 'neutral' | 'success' | 'warning' | 'error' | 'info';
 export function Badge({ tone = 'neutral', className, ...props }: HTMLAttributes<HTMLSpanElement> & { tone?: Tone }) {
   return <span className={classes('badge', `tone-${tone}`, className)} {...props} />;
 }
-// Keep a live region mounted before changing its message; empty regions are visually hidden.
-export function Feedback({ tone = 'info', className, ...props }: HTMLAttributes<HTMLParagraphElement> & { tone?: Tone }) {
-  return <p role={tone === 'error' ? 'alert' : 'status'} aria-live={tone === 'error' ? 'assertive' : 'polite'} className={classes('feedback', `tone-${tone}`, className)} {...props} />;
+export type FeedbackState = { message: string; tone: Tone };
+// Both channels exist before content is populated. Roles/priorities never change,
+// and only one channel contains the visible message at a time.
+export function Feedback({ tone = 'info', children, className, ...props }: Omit<HTMLAttributes<HTMLDivElement>, 'role' | 'aria-live'> & { tone?: Tone }) {
+  const [announcement, setAnnouncement] = useState<{ tone: Tone; content: ReactNode }>({ tone: 'info', content: null });
+  useEffect(() => { setAnnouncement({ tone, content: children }); }, [tone, children]);
+  return <div className="feedback-regions" {...props}>
+    <p role="status" aria-live="polite" aria-atomic="true" className={classes('feedback', `tone-${announcement.tone}`, className)}>{announcement.tone !== 'error' ? announcement.content : null}</p>
+    <p role="alert" aria-live="assertive" aria-atomic="true" className={classes('feedback', 'tone-error', className)}>{announcement.tone === 'error' ? announcement.content : null}</p>
+  </div>;
 }
 export function Field({ label, hint, error, id, 'aria-describedby': describedBy, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode; error?: string }) {
   const generated = useId(); const inputId = id ?? generated;

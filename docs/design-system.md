@@ -52,9 +52,14 @@ not a second state-management or authorization layer.
   landmark merely for decoration. `.panel` remains available on forms/articles.
 - `Badge`: neutral/success/warning/error/info tones, always use text as well as color.
 - `Heading`: h1/h2/h3; choose level by document hierarchy, not visual size.
-- `Feedback`: mounted live region for loading/success/notice/error; info default is
-  polite status, error tone is assertive alert. Supply human-readable text, never raw
-  server traces. Existing generic auth responses and announcements remain intact.
+- `Feedback`: two stable, initially empty announcement regions: polite status and
+  assertive alert. Content is populated after mounting; only one region contains
+  the visible message. Roles and priorities never switch. Account and participant
+  surfaces use typed `FeedbackState` outcomes: errors, confirmed successes,
+  informational instructions/loading, and recoverable conflict warnings. Clearing
+  state empties both regions. Generic authentication/recovery text stays unchanged.
+  Supply human-readable text, never server traces. DOM tests verify semantics and
+  focus preservation; actual screen-reader speech has not been verified.
 - `Container`: main landmark, wide/reading/compact; use id=content with AppHeader.
 - `Navigation`: native nav with required accessible label and wrapping actions.
 - `AppHeader`: brand/home link, optional navigation, skip link to focusable main.
@@ -134,3 +139,17 @@ vary between baseline and final runs. Tests confirm no event details before
 acceptance, preserve explicit empty ballots, and retain all recommendation safety
 assertions. The separate GOS-009 demo remained unchanged. This is local verification;
 commit review, future PR CI and production acceptance remain separate gates.
+
+
+## Semantic feedback verification (2026-12-03)
+
+The correction passed 33 API, 103 database and 16 Chromium tests (152 total),
+plus clean install, audit (zero vulnerabilities), graph, Prisma, migrations/drift,
+TypeScript and production build. The additional browser test checks stable
+announcement nodes, clearing, generic recovery success and keyboard focus retention.
+Existing responsive coverage now also asserts informational invitation instructions
+and successful RSVP/vote tones while retaining privacy and empty-ballot checks.
+Screenshots `after-dashboard-1440/390`, `after-participant-1440/390`, `after-home-390`
+and `after-authentication-error-1440/390` in `.local/ux001/` were refreshed and
+visually inspected. No speech, real-device or formal accessibility certification
+is implied. PR #14 awaits final-head CI, independent review and integration.

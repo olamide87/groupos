@@ -301,6 +301,8 @@ test('design system responsive synthetic surfaces', async ({ page, browser }) =>
   try {
     await guest.goto(link); await expect(guest.getByRole('button', { name: 'Accept invitation', exact: true })).toBeVisible();
     await expect(guest.getByText('Synthetic weekend outing', { exact: true })).toHaveCount(0);
+    await expect(guest.getByRole('status')).toHaveText('Accept this invitation to view your outing.');
+    await expect(guest.getByRole('status')).toHaveClass(/tone-info/);
     await capture(guest, 'invitation');
     await guest.getByRole('button', { name: 'Accept invitation', exact: true }).click();
     await expect(guest.getByText('Welcome, Synthetic Guest.')).toBeVisible();
@@ -312,6 +314,9 @@ test('design system responsive synthetic surfaces', async ({ page, browser }) =>
     await expect(guest.getByText('You have not voted yet.')).toBeVisible();
     await guest.getByRole('button', { name: 'Save vote', exact: true }).click();
     await expect(guest.getByText('Your saved choices are shown below.')).toBeVisible();
+    await expect(guest.getByRole('status').filter({ hasText: 'Your vote is saved.' })).toHaveClass(/tone-success/);
+    await guest.getByRole('button', { name: 'Save RSVP', exact: true }).click();
+    await expect(guest.getByRole('status').filter({ hasText: 'Your response is saved.' })).toHaveClass(/tone-success/);
     expect(await db.pollBallot.count({ where: { eventId, version: 1 } })).toBe(1);
     expect(await db.vote.count({ where: { eventId } })).toBe(0);
     // Long unbroken user content must wrap without clipping navigation or actions.
@@ -341,8 +346,8 @@ test('shared controls support keyboard focus, labelled fields, announcements and
   await page.getByLabel('Email', { exact: true }).fill('synthetic@example.test');
   await page.getByLabel('Password', { exact: true }).fill('Synthetic testing password 2468!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('status')).toHaveText('Invalid credentials');
-  await expect(page.getByRole('status')).toHaveAttribute('aria-live', 'polite');
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('Invalid credentials');
+  await expect(page.getByRole('main').getByRole('alert')).toHaveAttribute('aria-live', 'assertive');
   await page.getByLabel('Email', { exact: true }).fill('');
   await page.getByLabel('Password', { exact: true }).fill('');
   // CSS 200% zoom exercises Chromium layout scaling, separately from narrow viewport reflow.
@@ -376,4 +381,38 @@ test('design token foregrounds and control boundaries meet contrast thresholds',
   const primary = page.getByRole('link', { name: 'Sign in or create an organizer account' });
   expect(await primary.evaluate(el => ({ foreground: getComputedStyle(el).color, background: getComputedStyle(el).backgroundColor })))
     .toEqual({ foreground: 'rgb(255, 255, 255)', background: 'rgb(17, 94, 89)' });
+});
+
+
+test('semantic feedback keeps stable announcement channels and clears stale messages', async ({ page }) => {
+  await page.goto('/account');
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled();
+  const alert = page.getByRole('main').getByRole('alert'); const status = page.getByRole('status');
+  await expect(alert).toHaveText(''); await expect(status).toHaveText('');
+  const alertNode = await alert.elementHandle(); const statusNode = await status.elementHandle();
+  await page.route('**/api/v1/auth/login', route => route.fulfill({ status: 401, json: { error: 'Invalid credentials' } }));
+  await page.getByLabel('Email', { exact: true }).fill('synthetic@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('Synthetic testing password 2468!');
+  await page.getByLabel('Password', { exact: true }).press('Enter');
+  await expect(alert).toHaveText('Invalid credentials'); await expect(alert).toHaveClass(/tone-error/);
+  await expect(alert).toHaveAttribute('aria-live', 'assertive'); await expect(alert).toHaveAttribute('aria-atomic', 'true');
+  await expect(status).toHaveText(''); await expect(page.getByText('Invalid credentials', { exact: true })).toHaveCount(1);
+  await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
+  await page.getByLabel('Email', { exact: true }).fill(''); await page.getByLabel('Password', { exact: true }).fill('');
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: `.local/ux001/after-authentication-error-${width}.png`, fullPage: true });
+  }
+  await page.getByRole('button', { name: 'Forgot password?', exact: true }).click();
+  await expect(alert).toHaveText(''); await expect(status).toHaveText('');
+  const generic = 'If the account exists, recovery instructions will be sent.';
+  await page.route('**/api/v1/auth/forgot', route => route.fulfill({ status: 200, json: { message: generic } }));
+  await page.getByLabel('Email', { exact: true }).fill('synthetic@example.test');
+  await page.getByRole('button', { name: 'Send reset instructions', exact: true }).click();
+  await expect(status).toHaveText(generic); await expect(status).toHaveClass(/tone-success/);
+  await expect(status).toHaveAttribute('aria-live', 'polite'); await expect(status).toHaveAttribute('aria-atomic', 'true');
+  await expect(alert).toHaveText(''); await expect(page.getByText(generic, { exact: true })).toHaveCount(1);
+  expect(await alertNode!.evaluate(el => el === document.querySelector('main [role=alert]'))).toBe(true);
+  expect(await statusNode!.evaluate(el => el === document.querySelector('[role=status]'))).toBe(true);
 });

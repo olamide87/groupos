@@ -1,5 +1,5 @@
 'use client';
-import { Button, Card, Feedback } from '../components/ui';
+import { Button, Card, Feedback, type FeedbackState } from '../components/ui';
 
 import { useEffect, useRef, useState } from 'react';
 type Choice = 'YES' | 'NO' | 'MAYBE';
@@ -11,7 +11,7 @@ export default function RsvpPanel({ eventId, open }: { eventId: string; open: bo
   const [current, setCurrent] = useState<Current | null>(null);
   const [choice, setChoice] = useState<Choice>('MAYBE');
   const [rows, setRows] = useState<History[]>([]);
-  const [message, setMessage] = useState('Loading your response…');
+  const [feedback, setFeedback] = useState<FeedbackState>({ message: 'Loading your response…', tone: 'info' });
   const [busy, setBusy] = useState(false);
   const [canRespond, setCanRespond] = useState(open);
   const pending = useRef<Submission | null>(null);
@@ -24,20 +24,20 @@ export default function RsvpPanel({ eventId, open }: { eventId: string; open: bo
     if (!history.ok) throw new Error('Unable to load response history.');
     setRows((await history.json()).history);
   }
-  useEffect(() => { load().then(() => setMessage('')).catch(error => setMessage(error.message)); }, [eventId]);
+  useEffect(() => { load().then(() => setFeedback({ message: '', tone: 'info' })).catch(error => setFeedback({ message: error.message, tone: 'error' })); }, [eventId]);
   async function save() {
     if (!current || busy) return;
-    setBusy(true); setMessage('');
+    setBusy(true); setFeedback({ message: '', tone: 'info' });
     try {
       pending.current ??= { response: choice, expectedVersion: current.version, requestId: crypto.randomUUID() };
       const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-GroupOS-Request': '1' }, body: JSON.stringify(pending.current) });
       if (response.status === 409) {
-        pending.current = null; await load(); setMessage('The response or event changed. Review the current state before submitting again.'); return;
+        pending.current = null; await load(); setFeedback({ message: 'The response or event changed. Review the current state before submitting again.', tone: 'warning' }); return;
       }
       if (!response.ok) throw new Error('Unable to save. Your access may have expired or the event may be closed.');
       const data = await response.json(); pending.current = null; setCurrent(data.rsvp); setChoice(data.rsvp.response ?? 'MAYBE');
-      await load(); setMessage('Your response is saved.');
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to save. Retry to confirm the result.'); }
+      await load(); setFeedback({ message: 'Your response is saved.', tone: 'success' });
+    } catch (error) { setFeedback({ message: error instanceof Error ? error.message : 'Unable to save. Retry to confirm the result.', tone: 'error' }); }
     finally { setBusy(false); }
   }
   return <Card aria-labelledby="rsvp-title">
@@ -49,7 +49,7 @@ export default function RsvpPanel({ eventId, open }: { eventId: string; open: bo
       </select> <Button variant="primary" disabled={busy} type="submit">{busy ? 'Saving…' : 'Save RSVP'}</Button>
     </form>}
     {!canRespond && <p>This event no longer accepts RSVP changes.</p>}
-    <Feedback>{message}</Feedback>
+    <Feedback tone={feedback.tone}>{feedback.message}</Feedback>
     <h3>Response history</h3>
     {rows.length ? <ol>{rows.map(row => <li key={row.id}>{row.response} — {new Date(row.recordedAt).toLocaleString()}</li>)}</ol> : <p>No responses recorded yet.</p>}
     {rows.length === 100 && <p>Showing the first 100 history entries.</p>}
