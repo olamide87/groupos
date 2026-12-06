@@ -212,8 +212,8 @@ GOS-007 PR verification: [CI passed](https://github.com/olamide87/groupos/action
 
 | ID | Scope | Status |
 | --- | --- | --- |
-| UX-001 | Shared mobile-first design system; [tokens and usage](design-system.md) | PR #14 baseline CI verified; semantic feedback correction locally verified; final-head CI and integration pending; not deployed |
-| UX-002 | Participant invitation, RSVP and voting experience | Planned |
+| UX-001 | Shared mobile-first design system; [tokens and usage](design-system.md) | Integrated via PR #14 at ea5a583; post-merge CI verified (152 tests); not deployed |
+| UX-002 | Participant invitation, RSVP and voting experience; [flow and lifecycle](participant-experience.md) | Implemented and locally verified (162 tests); final local review passed; publication authorized, remote CI and integration pending; not deployed |
 | UX-003 | Organizer dashboard and navigation | Planned |
 | UX-004 | Action Center hierarchy | Planned |
 | UX-005 | Homepage and onboarding | Planned |
@@ -224,7 +224,7 @@ UX-001 starts from verified merge `84f65a8b7968f21198ffa13175af416a70c2da01`.
 Historical GOS-010 pending-integration notes above are superseded by its integrated
 row and post-merge CI evidence. Real provider integration and all GOS-013/GOS-014
 production readiness, retention, recovery delivery and staging acceptance gates
-remain open. No UX-002, GOS-011, live AI or deployment work has begun.
+remain open. At the initial UX-001 verification stage, no UX-002, GOS-011, live AI or deployment work had begun.
 
 
 UX-001 verification (2026-12-02): resumed existing work without replacing it, using
@@ -278,3 +278,49 @@ Updated synthetic desktop/mobile screenshots remain ignored in `.local/ux001/`;
 visual inspection found no overflow or control/layout regression. Screen-reader
 speech is not verified. UX-001 awaits exact-head CI and integration; GOS-013/014
 release gates and formal MVP acceptance remain open. No deployment is claimed.
+
+
+UX-001 integrated through PR #14 at `ea5a583aff7e1ad597f207da6424220964fcbb50`.
+[Post-merge CI 47279024566](https://github.com/olamide87/groupos/actions/runs/47279024566)
+passed all 19 workflow steps: 33 API, 103 PostgreSQL and 16 Chromium tests (152 total),
+zero failures/skips/reported vulnerabilities. This supersedes the historical
+pending-integration notes above. UX-002 begins from this verified baseline;
+GOS-013/014 and formal production acceptance gates remain open.
+
+
+UX-002 local verification completed 2026-12-05 on
+`feat/ux-002-participant-experience`, base `ea5a583aff7e1ad597f207da6424220964fcbb50`.
+Node 22.23.5/npm 10.9.8 were verified from LocalAppData/GroupOS/tools. Clean npm ci
+installed 168 packages. Dependency graph and audit passed (zero vulnerabilities),
+Prisma validation/generation, fresh/populated migrations, repeat deployment and
+empty drift passed, as did API TypeScript and the production frontend build.
+33 API + 103 PostgreSQL + 26 Chromium tests = 162 passing; zero failures/skips in
+final runs. The original 16 browser tests remain, with native-control selectors
+updated and behavior assertions preserved; 10 participant regressions were added.
+
+The new flow requires deliberate RSVP and date-unavailability choices. Request-state
+corrections preserve unresolved payloads/IDs, distinguish confirmed writes from read
+failures, clear inaccessible private state, fence delayed responses, and disable
+stale controls during refresh/pagination. No backend contracts changed.
+One intermediate strengthened delayed-response test timed out waiting on Playwright's
+network-completion observation. It now holds a real authorized GET at the application's
+fetch boundary, waits for actual release/delivery and rendering, then asserts no
+private state returns. The full 26-test browser suite subsequently passed.
+Visual review corrected duplicated visible poll questions, the fresh-invitation
+secondary action and directional saved-state copy; build and browser checks were rerun.
+
+Before/after synthetic screenshots for 12 states at 390/1440px, plus 320px long-content
+and 200% CSS zoom evidence, are ignored in `.local/ux002/`; gallery: `review.html`.
+All seven required viewport widths passed overflow and 44px target assertions.
+Native keyboard controls, visible focus, history disclosure and stable feedback
+semantics are covered; no actual screen-reader speech or full WCAG claim is made.
+The demo retains five migrations, one event, 12 participants, eight RSVPs and 24
+votes; both services respond HTTP 200 and its worktree remains clean. Disposable
+DB/service cleanup is checked separately from the preserved demo. No API, schema,
+dependency or lockfile changes; generated declarations and local artifacts excluded.
+At completion of local verification, no UX-002 commit, push, PR, remote CI, merge or deployment had occurred.
+GOS-013/014, independent review and formal production acceptance gates remain open.
+
+Final local source review passed before authorized publication. The ten-file scope
+contains no backend, schema, dependency or lockfile changes. Exact-head remote CI
+must be verified separately; publication does not imply integration or deployment.
