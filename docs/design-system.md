@@ -153,3 +153,27 @@ Screenshots `after-dashboard-1440/390`, `after-participant-1440/390`, `after-hom
 and `after-authentication-error-1440/390` in `.local/ux001/` were refreshed and
 visually inspected. No speech, real-device or formal accessibility certification
 is implied. PR #14 awaits final-head CI, independent review and integration.
+
+
+## Participant composition (UX-002, local implementation)
+
+UX-001 integrated via PR #14 at `ea5a583aff7e1ad597f207da6424220964fcbb50`;
+post-merge CI 47279024566 passed all 19 steps and 152 tests. Historical pending
+integration statements above describe the earlier review stage.
+
+The [participant experience](participant-experience.md) composes the existing
+primitives/tokens with scoped `invite/participant.css`. Native required RSVP radios,
+independent poll cards, an explicit none-available checkbox and a native history
+disclosure retain their HTML semantics. Saved and unsaved state is expressed in
+text, not only color. Shared Feedback announcement channels are unchanged.
+No global token, backend, schema or dependency change is introduced. UX-002 remains
+locally verified; final local review passed and remote CI/independent review remain pending. No deployment is implied.
+
+
+UX-002 verification completed 2026-12-05: 33 API + 103 database + 26 Chromium =
+162 passing tests. All seven viewport widths, 44px targets, keyboard selection,
+long text, visible focus, feedback and 200% CSS layout scaling passed. Synthetic
+before/after review gallery: `.local/ux002/review.html`. Native poll legends remain
+accessible but are visually hidden to avoid repeating each card heading. No global
+styles/tokens changed. Screen-reader speech and formal accessibility acceptance
+remain separate unverified gates.

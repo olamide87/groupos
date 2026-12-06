@@ -48,7 +48,7 @@ test('organizer and participant complete event, invitation, RSVP and poll flows 
   const guestContext = await browser.newContext(); const guest = await guestContext.newPage();
   try {
     await guest.goto(link); await guest.getByRole('button', { name: 'Accept invitation', exact: true }).click(); await expect(guest.getByText('Welcome, Synthetic Guest.')).toBeVisible();
-    await guest.getByLabel('Response', { exact: true }).selectOption('YES'); await guest.getByRole('button', { name: 'Save RSVP' }).click(); await expect(guest.getByText('Your response is saved.')).toBeVisible();
+    await guest.getByRole('radio', { name: 'Count me in', exact: true }).check(); await guest.getByRole('button', { name: 'Save RSVP' }).click(); await expect(guest.getByText('Your response is saved.')).toBeVisible();
     await guest.getByLabel('Walk', { exact: true }).check(); await guest.getByRole('button', { name: 'Save vote', exact: true }).click(); await expect(guest.getByText('Your vote is saved.')).toBeVisible();
     await page.getByRole('button', { name: 'Refresh polls', exact: true }).click(); const updated = page.getByRole('article', { name: 'Choose an activity', exact: true }); await expect(updated.getByText('1 of 1 responded', { exact: true })).toBeVisible();
     await updated.getByRole('button', { name: 'Close poll', exact: true }).click(); await updated.getByRole('button', { name: 'Confirm close poll', exact: true }).click(); await expect(page.getByText('ACTIVITY · CLOSED', { exact: true })).toBeVisible();
@@ -56,7 +56,7 @@ test('organizer and participant complete event, invitation, RSVP and poll flows 
     await page.getByRole('button', { name: 'Response history', exact: true }).click(); await expect(page.getByRole('region', { name: 'Response history' }).getByRole('listitem')).toContainText('YES');
     await page.getByRole('button', { name: 'Reissue for Synthetic Guest', exact: true }).click(); await page.getByRole('button', { name: 'Confirm reissue for synthetic guest', exact: true }).click(); await expect(page.getByLabel('Invitation link', { exact: true })).toBeVisible();
     expect(await page.getByLabel('Invitation link', { exact: true }).inputValue()).not.toBe(link);
-    await guest.getByRole('button', { name: 'Refresh polls' }).click(); await expect(guest.getByText(/Unable to load polls/)).toBeVisible();
+    await guest.getByRole('button', { name: 'Refresh polls' }).click(); await expect(guest.getByText(/Participant access is unavailable/)).toBeVisible(); await expect(guest.getByRole('button', { name: 'Save RSVP' })).toHaveCount(0); await expect(guest.getByText('Bring a picnic.', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Revoke for Synthetic Guest', exact: true }).click(); await page.getByRole('button', { name: 'Confirm revoke for synthetic guest', exact: true }).click(); await expect(page.getByLabel('Invitation link', { exact: true })).toHaveCount(0); await expect(page.getByText('Revoked', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Cancel event', exact: true }).click(); await page.getByRole('button', { name: 'Confirm cancel event', exact: true }).click(); await expect(page.getByText('CANCELLED', { exact: true })).toBeVisible();
     expect((await db.event.findUniqueOrThrow({ where: { id } })).status).toBe('CANCELLED');
@@ -77,10 +77,10 @@ test('coordination updates after participant responses and removes stale insight
   const guestContext = await browser.newContext(); const guest = await guestContext.newPage();
   try {
     await guest.goto(link); await guest.getByRole('button', { name: 'Accept invitation', exact: true }).click();
-    await guest.getByLabel('Response', { exact: true }).selectOption('YES'); await guest.getByRole('button', { name: 'Save RSVP' }).click();
+    await guest.getByRole('radio', { name: 'Count me in', exact: true }).check(); await guest.getByRole('button', { name: 'Save RSVP' }).click();
     await expect(guest.getByText('Your response is saved.')).toBeVisible();
     await center.getByRole('button', { name: 'Refresh coordination' }).click(); await expect(center.getByText('0 active coordination issues')).toBeVisible();
-    await guest.getByLabel('Response', { exact: true }).selectOption('MAYBE'); await guest.getByRole('button', { name: 'Save RSVP' }).click();
+    await guest.getByRole('radio', { name: 'Maybe', exact: true }).check(); await guest.getByRole('button', { name: 'Save RSVP' }).click();
     await expect(guest.getByText('Your response is saved.')).toBeVisible();
     await page.getByLabel('Participant name').fill('Outstanding Guest'); await page.getByRole('button', { name: 'Generate invitation' }).click();
     await expect(center.getByRole('article', { name: 'Awaiting RSVPs' })).toBeVisible();
@@ -312,9 +312,12 @@ test('design system responsive synthetic surfaces', async ({ page, browser }) =>
     const refresh = await guest.getByRole('button', { name: 'Refresh polls', exact: true }).boundingBox();
     expect(refresh!.y - (fieldset!.y + fieldset!.height)).toBeGreaterThanOrEqual(12);
     await expect(guest.getByText('You have not voted yet.')).toBeVisible();
+    await expect(guest.getByRole('button', { name: 'Save vote', exact: true })).toBeDisabled();
+    await guest.getByRole('checkbox', { name: 'None of these dates work for me', exact: true }).check();
     await guest.getByRole('button', { name: 'Save vote', exact: true }).click();
-    await expect(guest.getByText('Your saved choices are shown below.')).toBeVisible();
+    await expect(guest.getByText('Saved availability: none of these dates work for you.')).toBeVisible();
     await expect(guest.getByRole('status').filter({ hasText: 'Your vote is saved.' })).toHaveClass(/tone-success/);
+    await guest.getByRole('radio', { name: 'Maybe', exact: true }).check();
     await guest.getByRole('button', { name: 'Save RSVP', exact: true }).click();
     await expect(guest.getByRole('status').filter({ hasText: 'Your response is saved.' })).toHaveClass(/tone-success/);
     expect(await db.pollBallot.count({ where: { eventId, version: 1 } })).toBe(1);
