@@ -213,8 +213,8 @@ GOS-007 PR verification: [CI passed](https://github.com/olamide87/groupos/action
 | ID | Scope | Status |
 | --- | --- | --- |
 | UX-001 | Shared mobile-first design system; [tokens and usage](design-system.md) | Integrated via PR #14 at ea5a583; post-merge CI verified (152 tests); not deployed |
-| UX-002 | Participant invitation, RSVP and voting experience; [flow and lifecycle](participant-experience.md) | Implemented and locally verified (162 tests); final local review passed; publication authorized, remote CI and integration pending; not deployed |
-| UX-003 | Organizer dashboard and navigation | Planned |
+| UX-002 | Participant invitation, RSVP and voting experience; [flow and lifecycle](participant-experience.md) | Integrated via PR #15 at 2118830; foundation push CI verified (162 tests); not deployed |
+| UX-003 | Organizer dashboard and navigation; [workspace and recovery](organizer-workspace.md) | Locally verified: 180 tests; awaiting commit review, PR CI and integration; not deployed |
 | UX-004 | Action Center hierarchy | Planned |
 | UX-005 | Homepage and onboarding | Planned |
 | UX-006 | Accessibility and responsive verification | Planned; broader assistive technology/device acceptance remains open |
@@ -324,3 +324,51 @@ GOS-013/014, independent review and formal production acceptance gates remain op
 Final local source review passed before authorized publication. The ten-file scope
 contains no backend, schema, dependency or lockfile changes. Exact-head remote CI
 must be verified separately; publication does not imply integration or deployment.
+
+
+UX-002 integration evidence verified for UX-003: PR #15 merged at
+`2118830d1678c365e358536c1bc95bb10f8c01a3`.
+[Foundation push CI 47600324978](https://github.com/olamide87/groupos/actions/runs/47600324978)
+passed all 19 steps, 33 API + 103 PostgreSQL + 26 Chromium = 162 tests,
+zero failures/skips and zero reported vulnerabilities. Actual job logs were inspected.
+Run 47600328559 also passed those checks, but its checkout was a generated PR merge
+ref; it is not the direct foundation push run. This corrects the handoff label and
+supersedes earlier UX-002 pending-integration notes. Nothing is deployed.
+
+UX-003 resumed the five manual implementation changes (API client, dashboard page,
+composition CSS, People and Decisions); Action Center source had not been changed.
+Local follow-up adds persistent uncertain-operation recovery, synchronous submission
+and draft guards, invitation receipt verification/expiry, poll-result fencing, focused
+section navigation and stable Action Center feedback. Final verification is recorded
+below; see organizer-workspace.md. No formal MVP, GOS-013/014 or production gate is closed.
+
+
+UX-003 independent-review verification (2026-12-09): on
+`feat/ux-003-organizer-workspace`, unchanged HEAD/base
+`2118830d1678c365e358536c1bc95bb10f8c01a3`, all four corrections are implemented:
+runtime mutation receipts inside the operation guard; epoch checks before expiry
+side effects; validated operation-specific bounded reconciliation; and owner-scoped
+drafts preventing one mounted form from discarding another's unfinished work.
+Successful headers followed by a broken body retain confirmed-success recovery.
+No mutations retry automatically, and no backend contract or dependency changed.
+
+Node 22.23.5/npm 10.9.8 passed clean npm ci (168 packages), npm ls --all,
+npm audit (zero vulnerabilities), Prisma validation/generation, API TypeScript,
+33 API unit tests, 103 PostgreSQL integration tests, fresh/upgrade/repeat migrations
+and empty schema drift, frontend production build and all 44 Chromium tests.
+Total: **180 passed, zero failures/skips**, preserving the 173-test baseline plus
+seven review regressions. Final logs are ignored `.local/ux003-dec09-0.log` through
+`ux003-dec09-9.log`. Earlier failed runs are superseded, not counted as passes.
+The token validator was corrected to the existing 64-hex contract; a test harness
+was scoped to API fetches so Next prefetches do not affect pagination assertions.
+
+All seven widths (320/375/390/430/768/1024/1440), native controls, long content and
+200% CSS scaling were checked. The 53-image synthetic gallery is
+`.local/ux003/review.html`; no screen-reader speech or physical-device claim is made.
+Disposable databases were confirmed absent. The stopped local prototype services
+were restarted from their existing build/configuration; its clean detached d7e7823
+worktree, five migrations, one event, 12 participants, eight RSVPs and 24 votes
+remain unchanged. Ports 3000/4100 serve the prototype; tests used 3001/4101.
+Generated Next declarations were restored and tsbuildinfo removed after verification.
+Changes remain local and uncommitted; PR CI, integration, independent review,
+GOS-013/014 operational requirements and formal MVP acceptance remain outstanding.

@@ -1,5 +1,11 @@
 # GroupOS shared design system (UX-001)
 
+UX-003 composes these primitives into the [organizer workspace](organizer-workspace.md).
+Native pressed-state navigation buttons and focused destination headings avoid an
+incomplete ARIA tab pattern. Attendance and poll progress include numeric labels;
+section-specific cards and message previews use existing tokens and scoped styles.
+This local work does not establish formal accessibility or release acceptance.
+
 Less chasing. More doing. Use calm, legible surfaces and explicit actions; preserve
 existing workflow order and security boundaries. UX-001 is a foundation, not the
 participant/organizer redesigns planned in UX-002/003. No framework, font download,

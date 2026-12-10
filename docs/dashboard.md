@@ -1,5 +1,10 @@
 # Organizer dashboard (GOS-008)
 
+The local UX-003 redesign organizes the existing actions into Overview, People,
+Decisions and Action Center. See [organizer workspace](organizer-workspace.md) for
+navigation, operation locks, explicit reconciliation and current verification limits.
+The older workflow descriptions below document the underlying contracts.
+
 Open `/account` to register or sign in. Successful login opens `/dashboard`; an
 existing session can also open it directly. The dashboard uses the existing
 same-origin API proxy and HTTP-only organizer session. Sign out revokes the
