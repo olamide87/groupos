@@ -6,6 +6,10 @@ if (!/^groupos_test_[a-f0-9]{32}$/.test(process.env.GROUPOS_TEST_DATABASE ?? '')
 const db = new PrismaClient();
 test.afterAll(async () => db.$disconnect());
 const password = 'Synthetic testing password 2468!';
+async function workspace(page: Page, name: string) {
+  const button = page.getByRole('navigation', {name:'Event sections',exact:true}).getByRole('button',{name,exact:true});
+  await expect(button).toBeVisible(); if (await button.getAttribute('aria-pressed') !== 'true') await button.click();
+}
 async function register(page: Page) {
   const email = `${randomUUID()}@example.test`;
   await page.goto('/account'); await page.getByRole('button', { name: 'Create account', exact: true }).click();
@@ -36,13 +40,13 @@ async function createPoll(page: Page, kind: string, question: string) {
 test('organizer and participant complete event, invitation, RSVP and poll flows in a real browser', async ({ page, browser, context }) => {
   await register(page); await expect(page.getByText('No events here yet')).toBeVisible(); const id = await createEvent(page);
   await page.getByRole('button', { name: 'Edit event', exact: true }).click(); await page.getByLabel('Description', { exact: true }).fill('Bring a picnic.'); await page.getByRole('button', { name: 'Save event' }).click(); await expect(page.getByText('Bring a picnic.', { exact: true })).toBeVisible();
-  await page.getByLabel('Participant name').fill('Synthetic Guest');
+  await workspace(page, 'People'); await page.getByLabel('Participant name').fill('Synthetic Guest');
   const issuance = page.waitForResponse(response => response.url().endsWith('/invitations') && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Generate invitation' }).click(); expect((await issuance).status()).toBe(201);
   const link = await page.getByLabel('Invitation link', { exact: true }).inputValue(); expect(link).toContain('/invite#event=');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']); await page.getByRole('button', { name: 'Copy invitation link' }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
-  await page.getByRole('button', { name: 'Polls & decisions' }).click(); await expect(page.getByLabel('Invitation link', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Decisions', exact: true }).click(); await expect(page.getByLabel('Invitation link', { exact: true })).toHaveCount(0);
   await createPoll(page, 'ACTIVITY', 'Which activity?');
   const card = page.getByRole('article', { name: 'Which activity?', exact: true }); await card.getByRole('button', { name: 'Edit poll' }).click(); await page.getByLabel('Poll question').fill('Choose an activity'); await page.getByRole('button', { name: 'Save poll' }).click();
   const guestContext = await browser.newContext(); const guest = await guestContext.newPage();
@@ -51,14 +55,14 @@ test('organizer and participant complete event, invitation, RSVP and poll flows 
     await guest.getByRole('radio', { name: 'Count me in', exact: true }).check(); await guest.getByRole('button', { name: 'Save RSVP' }).click(); await expect(guest.getByText('Your response is saved.')).toBeVisible();
     await guest.getByLabel('Walk', { exact: true }).check(); await guest.getByRole('button', { name: 'Save vote', exact: true }).click(); await expect(guest.getByText('Your vote is saved.')).toBeVisible();
     await page.getByRole('button', { name: 'Refresh polls', exact: true }).click(); const updated = page.getByRole('article', { name: 'Choose an activity', exact: true }); await expect(updated.getByText('1 of 1 responded', { exact: true })).toBeVisible();
-    await updated.getByRole('button', { name: 'Close poll', exact: true }).click(); await updated.getByRole('button', { name: 'Confirm close poll', exact: true }).click(); await expect(page.getByText('ACTIVITY · CLOSED', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Participants & RSVPs' }).click(); await page.getByRole('button', { name: 'Refresh event' }).click(); await expect(page.getByText('100%', { exact: true })).toBeVisible();
+    await updated.getByRole('button', { name: 'Close poll', exact: true }).click(); await updated.getByRole('button', { name: 'Confirm close poll', exact: true }).click(); await expect(page.getByText('Activity preference · CLOSED', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'People', exact: true }).click(); await page.getByRole('button', { name: 'Refresh event' }).click(); await workspace(page, 'Overview'); await expect(page.getByText('100%', { exact: true })).toBeVisible(); await workspace(page, 'People');
     await page.getByRole('button', { name: 'Response history', exact: true }).click(); await expect(page.getByRole('region', { name: 'Response history' }).getByRole('listitem')).toContainText('YES');
     await page.getByRole('button', { name: 'Reissue for Synthetic Guest', exact: true }).click(); await page.getByRole('button', { name: 'Confirm reissue for synthetic guest', exact: true }).click(); await expect(page.getByLabel('Invitation link', { exact: true })).toBeVisible();
     expect(await page.getByLabel('Invitation link', { exact: true }).inputValue()).not.toBe(link);
     await guest.getByRole('button', { name: 'Refresh polls' }).click(); await expect(guest.getByText(/Participant access is unavailable/)).toBeVisible(); await expect(guest.getByRole('button', { name: 'Save RSVP' })).toHaveCount(0); await expect(guest.getByText('Bring a picnic.', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Revoke for Synthetic Guest', exact: true }).click(); await page.getByRole('button', { name: 'Confirm revoke for synthetic guest', exact: true }).click(); await expect(page.getByLabel('Invitation link', { exact: true })).toHaveCount(0); await expect(page.getByText('Revoked', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Cancel event', exact: true }).click(); await page.getByRole('button', { name: 'Confirm cancel event', exact: true }).click(); await expect(page.getByText('CANCELLED', { exact: true })).toBeVisible();
+    await workspace(page, 'Overview'); await page.getByRole('button', { name: 'Cancel event', exact: true }).click(); await page.getByRole('button', { name: 'Confirm cancel event', exact: true }).click(); await expect(page.getByText('Cancelled', { exact: true })).toBeVisible();
     expect((await db.event.findUniqueOrThrow({ where: { id } })).status).toBe('CANCELLED');
     expect(await page.evaluate(() => Object.keys(localStorage).length + Object.keys(sessionStorage).length)).toBe(0);
     await page.screenshot({ path: '.local/dashboard-desktop.png', fullPage: true });
@@ -69,43 +73,43 @@ test('organizer and participant complete event, invitation, RSVP and poll flows 
 test('coordination updates after participant responses and removes stale insights on failure and expiry', async ({ page, browser }) => {
   const email = await register(page); await createEvent(page, 'Coordination outing');
   const center = page.getByRole('region', { name: 'Coordination Action Center' });
-  await expect(center.getByText('0 active coordination issues')).toBeVisible();
-  await page.getByLabel('Participant name').fill('Coordination Guest');
+  await workspace(page, 'Action Center'); await expect(center.getByText('0 active coordination issues')).toBeVisible();
+  await workspace(page, 'People'); await page.getByLabel('Participant name').fill('Coordination Guest');
   await page.getByRole('button', { name: 'Generate invitation' }).click();
   const link = await page.getByLabel('Invitation link', { exact: true }).inputValue();
-  await expect(center.getByRole('article', { name: 'Awaiting RSVPs' })).toBeVisible();
+  await workspace(page, 'Action Center'); await expect(center.getByRole('article', { name: 'Awaiting RSVPs' })).toBeVisible();
   const guestContext = await browser.newContext(); const guest = await guestContext.newPage();
   try {
     await guest.goto(link); await guest.getByRole('button', { name: 'Accept invitation', exact: true }).click();
     await guest.getByRole('radio', { name: 'Count me in', exact: true }).check(); await guest.getByRole('button', { name: 'Save RSVP' }).click();
     await expect(guest.getByText('Your response is saved.')).toBeVisible();
-    await center.getByRole('button', { name: 'Refresh coordination' }).click(); await expect(center.getByText('0 active coordination issues')).toBeVisible();
+    await workspace(page, 'Action Center'); await center.getByRole('button', { name: 'Refresh coordination' }).click(); await workspace(page, 'Action Center'); await expect(center.getByText('0 active coordination issues')).toBeVisible();
     await guest.getByRole('radio', { name: 'Maybe', exact: true }).check(); await guest.getByRole('button', { name: 'Save RSVP' }).click();
     await expect(guest.getByText('Your response is saved.')).toBeVisible();
-    await page.getByLabel('Participant name').fill('Outstanding Guest'); await page.getByRole('button', { name: 'Generate invitation' }).click();
-    await expect(center.getByRole('article', { name: 'Awaiting RSVPs' })).toBeVisible();
-    await page.getByRole('button', { name: 'Polls & decisions' }).click(); // Clear invitation secret before screenshots.
+    await workspace(page, 'People'); await page.getByLabel('Participant name').fill('Outstanding Guest'); await page.getByRole('button', { name: 'Generate invitation' }).click();
+    await workspace(page, 'Action Center'); await expect(center.getByRole('article', { name: 'Awaiting RSVPs' })).toBeVisible();
+    await page.getByRole('button', { name: 'Decisions', exact: true }).click(); // Clear invitation secret before screenshots.
     await page.screenshot({ path: '.local/coordination-desktop.png', fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: '.local/coordination-mobile.png', fullPage: true });
     await page.route('**/coordination', route => route.abort());
-    await center.getByRole('button', { name: 'Refresh coordination' }).click();
-    await expect(center.getByRole('alert')).toContainText('Previous suggestions have been cleared');
-    await expect(center.getByRole('article')).toHaveCount(0);
-    await page.unroute('**/coordination'); await center.getByRole('button', { name: 'Refresh coordination' }).click();
-    await expect(center.getByRole('article')).toHaveCount(1);
+    await workspace(page, 'Action Center'); await center.getByRole('button', { name: 'Refresh coordination' }).click();
+    await workspace(page, 'Action Center'); await expect(center.getByRole('alert')).toContainText('Previous suggestions have been cleared');
+    await workspace(page, 'Action Center'); await expect(center.getByRole('article')).toHaveCount(0);
+    await page.unroute('**/coordination'); await workspace(page, 'Action Center'); await center.getByRole('button', { name: 'Refresh coordination' }).click();
+    await workspace(page, 'Action Center'); await expect(center.getByRole('article')).toHaveCount(1);
     await db.authSession.updateMany({ where: { user: { email } }, data: { expiresAt: new Date(0) } });
-    await center.getByRole('button', { name: 'Refresh coordination' }).click();
+    await workspace(page, 'Action Center'); await center.getByRole('button', { name: 'Refresh coordination' }).click();
     await expect(page.getByRole('heading', { name: 'Sign in to continue' })).toBeVisible(); await expect(center).toHaveCount(0);
   } finally { await guestContext.close(); }
 });
 
 test('mobile dashboard supports typed date and budget polls, cancellation, and keyboard navigation', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 }); await register(page); await createEvent(page, 'Mobile outing'); await page.getByRole('button', { name: 'Polls & decisions' }).click();
+  await page.setViewportSize({ width: 390, height: 844 }); await register(page); await createEvent(page, 'Mobile outing'); await page.getByRole('button', { name: 'Decisions', exact: true }).click();
   await createPoll(page, 'DATE', 'Available times?'); await createPoll(page, 'BUDGET', 'Budget preference?');
   const budget = page.getByRole('article', { name: 'Budget preference?', exact: true }); await expect(budget.getByText(/25.00 USD/)).toBeVisible();
-  await budget.getByRole('button', { name: 'Cancel poll', exact: true }).click(); await budget.getByRole('button', { name: 'Confirm cancel poll', exact: true }).click(); await expect(page.getByText('BUDGET · CANCELLED')).toBeVisible();
+  await budget.getByRole('button', { name: 'Cancel poll', exact: true }).click(); await budget.getByRole('button', { name: 'Confirm cancel poll', exact: true }).click(); await expect(page.getByText('Budget preference · CANCELLED')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.keyboard.press('Control+Home'); await page.getByRole('link', { name: 'Skip to content' }).focus(); await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
   await page.screenshot({ path: '.local/dashboard-mobile.png', fullPage: true });
@@ -120,10 +124,10 @@ test('expired sessions clear private data and other organizers cannot open an ev
 });
 
 test('loading, network failures and stale poll edits show recoverable states without silent retries', async ({ page }) => {
-  await register(page); await createEvent(page, 'Error-state outing'); await page.getByRole('button', { name: 'Polls & decisions' }).click(); await createPoll(page, 'ACTIVITY', 'Original question?');
+  await register(page); await createEvent(page, 'Error-state outing'); await page.getByRole('button', { name: 'Decisions', exact: true }).click(); await createPoll(page, 'ACTIVITY', 'Original question?');
   await page.getByRole('button', { name: 'Edit poll' }).click(); const id = new URL(page.url()).searchParams.get('event')!; await db.poll.updateMany({ where: { eventId: id }, data: { version: { increment: 1 } } });
   await page.getByLabel('Poll question').fill('Stale question'); await page.getByRole('button', { name: 'Save poll' }).click(); await expect(page.getByText(/Poll changed; reload before editing/)).toBeVisible();
-  await page.getByRole('button', { name: 'Discard poll edits' }).click();
+  await page.getByRole('button', { name: 'Reconcile server state and discard local edits' }).click(); await expect(page.getByRole('button', {name:'Overview',exact:true})).toHaveAttribute('aria-pressed','true'); await workspace(page, 'Decisions');
   let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/api/v1/events/*/polls?*', async route => { await gate; await route.continue(); });
   try { await page.getByRole('button', { name: 'Refresh polls', exact: true }).click(); await expect(page.getByText('Loading polls…', { exact: true })).toBeVisible(); } finally { release(); }
@@ -135,12 +139,12 @@ test('failed issuance retains input and failed reissue keeps confirmation open w
   await register(page); const eventId = await createEvent(page);
   const endpoint = `**/api/v1/events/${eventId}/invitations`;
   await page.route(endpoint, route => route.request().method() === 'POST' ? route.fulfill({ status: 503, json: { error: 'Synthetic issuance failure' } }) : route.continue());
-  await page.getByLabel('Participant name').fill('Retained guest'); await page.getByLabel('Link validity (hours)').fill('24');
+  await workspace(page, 'People'); await page.getByLabel('Participant name').fill('Retained guest'); await page.getByLabel('Link validity (hours)').fill('24');
   await page.getByRole('button', { name: 'Generate invitation' }).click();
   await expect(page.getByText(/Synthetic issuance failure/)).toBeVisible();
   await expect(page.getByLabel('Participant name')).toHaveValue('Retained guest'); await expect(page.getByLabel('Link validity (hours)')).toHaveValue('24');
   expect(await db.participant.count({ where: { eventId } })).toBe(0);
-  await page.unroute(endpoint); await page.getByRole('button', { name: 'Generate invitation' }).click(); await expect(page.getByLabel('Invitation link', { exact: true })).toBeVisible();
+  await page.unroute(endpoint); await page.getByRole('button', { name: 'Reconcile server state and discard local edits' }).click(); await expect(page.getByRole('button',{name:'Overview',exact:true})).toHaveAttribute('aria-pressed','true'); await workspace(page,'People'); await page.getByLabel('Participant name').fill('Retained guest'); await page.getByRole('button', { name: 'Generate invitation' }).click(); await expect(page.getByLabel('Invitation link', { exact: true })).toBeVisible();
   await page.route(endpoint, route => route.request().method() === 'POST' ? route.fulfill({ status: 503, json: { error: 'Synthetic reissue failure' } }) : route.continue());
   await page.getByRole('button', { name: 'Reissue for Retained guest', exact: true }).click(); await page.getByRole('button', { name: 'Confirm reissue for retained guest', exact: true }).click();
   const confirmation = page.getByRole('group', { name: 'Confirm Reissue for Retained guest', exact: true });
@@ -151,14 +155,14 @@ test('failed issuance retains input and failed reissue keeps confirmation open w
 
 test('revoked metadata clears invitation secrets and failed refreshes remove actionable stale state', async ({ page }) => {
   await register(page); const eventId = await createEvent(page, 'Refresh safety');
-  await page.getByLabel('Participant name').fill('Refresh guest'); await page.getByRole('button', { name: 'Generate invitation' }).click(); await expect(page.getByLabel('Invitation link', { exact: true })).toBeVisible();
+  await workspace(page, 'People'); await page.getByLabel('Participant name').fill('Refresh guest'); await page.getByRole('button', { name: 'Generate invitation' }).click(); await expect(page.getByLabel('Invitation link', { exact: true })).toBeVisible();
   await db.invitationToken.updateMany({ where: { eventId }, data: { revokedAt: new Date() } }); await page.getByRole('button', { name: 'Refresh event' }).click();
   await expect(page.getByText('Revoked', { exact: true })).toBeVisible(); await expect(page.getByLabel('Invitation link', { exact: true })).toHaveCount(0);
   await page.route(`**/api/v1/events/${eventId}/invitations`, route => route.abort()); await page.getByRole('button', { name: 'Refresh event' }).click();
   await expect(page.getByText('Unable to reach GroupOS. Check your connection and refresh.', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reissue for Refresh guest', exact: true })).toHaveCount(0); await expect(page.getByRole('button', { name: 'Generate invitation' })).toBeDisabled();
   await page.unroute(`**/api/v1/events/${eventId}/invitations`); await page.getByRole('button', { name: 'Refresh event' }).click(); await expect(page.getByRole('button', { name: 'Generate invitation' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Polls & decisions' }).click(); await createPoll(page, 'ACTIVITY', 'Fresh decisions');
+  await page.getByRole('button', { name: 'Decisions', exact: true }).click(); await createPoll(page, 'ACTIVITY', 'Fresh decisions');
   await page.route(`**/api/v1/events/${eventId}/polls?*`, route => route.abort()); await page.getByRole('button', { name: 'Refresh polls', exact: true }).click();
   await expect(page.getByText('Unable to reach GroupOS. Check your connection and refresh.', { exact: true })).toBeVisible();
   await expect(page.getByRole('article', { name: 'Fresh decisions' })).toHaveCount(0); await expect(page.getByRole('button', { name: 'Create poll', exact: true })).toHaveCount(0);
@@ -174,7 +178,7 @@ test('revoked metadata clears invitation secrets and failed refreshes remove act
 });
 
 test('poll editing preserves UTC seconds and milliseconds, including the deadline', async ({ page }) => {
-  await register(page); const eventId = await createEvent(page); await page.getByRole('button', { name: 'Polls & decisions' }).click(); await createPoll(page, 'DATE', 'Precise timing');
+  await register(page); const eventId = await createEvent(page); await page.getByRole('button', { name: 'Decisions', exact: true }).click(); await createPoll(page, 'DATE', 'Precise timing');
   const poll = await db.poll.findFirstOrThrow({ where: { eventId }, include: { options: { orderBy: { position: 'asc' } } } });
   const start = new Date(Date.now() + 5 * 86400000); start.setUTCSeconds(23, 456); const end = new Date(start.getTime() + 3600000); const deadline = new Date(start.getTime() - 86400000);
   await db.pollOption.update({ where: { id: poll.options[0].id }, data: { startsAt: start, endsAt: end } }); await db.poll.update({ where: { id: poll.id }, data: { closesAt: deadline } });
@@ -191,39 +195,39 @@ test('poll editing preserves UTC seconds and milliseconds, including the deadlin
 test('recommendations require explicit generation and decisions never execute actions', async ({ page }) => {
   await register(page); const id = await createEvent(page, 'Recommendation review');
   const section = page.getByRole('region', { name: 'AI Recommendations', exact: true });
-  await expect(section.getByText('No saved recommendations. Generation occurs only when you request it.')).toBeVisible();
+  await workspace(page, 'Action Center'); await expect(section.getByText('No saved recommendations. Generation occurs only when you request it.')).toBeVisible();
   expect(await db.recommendation.count({ where: { eventId: id } })).toBe(0);
-  await page.getByLabel('Participant name').fill('Synthetic recommendation guest');
+  await workspace(page, 'People'); await page.getByLabel('Participant name').fill('Synthetic recommendation guest');
   await page.getByRole('button', { name: 'Generate invitation', exact: true }).click();
   await expect(page.getByLabel('Invitation link', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Polls & decisions' }).click();
-  await section.getByRole('button', { name: 'Generate recommendations', exact: true }).click();
-  await expect(section.getByText('Local deterministic test output \u2014 not live AI')).toBeVisible();
-  await section.getByRole('button', { name: 'Approve recommendation', exact: true }).click();
-  await expect(section.getByText('APPROVED', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Decisions', exact: true }).click();
+  await workspace(page, 'Action Center'); await section.getByRole('button', { name: 'Generate recommendations', exact: true }).click();
+  await workspace(page, 'Action Center'); await expect(section.getByText('Local deterministic test output \u2014 not live AI')).toBeVisible();
+  await workspace(page, 'Action Center'); await section.getByRole('button', { name: 'Approve recommendation', exact: true }).click();
+  await workspace(page, 'Action Center'); await expect(section.getByText('APPROVED', { exact: true })).toBeVisible();
   expect(await db.rsvp.count({ where: { participant: { eventId: id } } })).toBe(0);
   expect(await db.recommendation.count({ where: { eventId: id, status: 'APPROVED' } })).toBe(1);
   await page.screenshot({ path: '.local/recommendations-desktop.png' });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(section.getByRole('button', { name: 'Generate recommendations', exact: true })).toBeVisible();
+  await workspace(page, 'Action Center'); await expect(section.getByRole('button', { name: 'Generate recommendations', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: '.local/recommendations-mobile.png' });
   await page.route(`**/events/${id}/recommendations`, route => route.abort());
-  await section.getByRole('button', { name: 'Refresh recommendations', exact: true }).click();
-  await expect(section.getByRole('alert')).toBeVisible();
-  await expect(section.getByText('APPROVED', { exact: true })).toHaveCount(0);
+  await workspace(page, 'Action Center'); await section.getByRole('button', { name: 'Refresh recommendations', exact: true }).click();
+  await workspace(page, 'Action Center'); await expect(section.getByRole('alert')).toBeVisible();
+  await workspace(page, 'Action Center'); await expect(section.getByText('APPROVED', { exact: true })).toHaveCount(0);
 });
 
 test('recommendation replies cannot restore private cards after event switching or logout', async ({ page }) => {
   await register(page); const id = await createEvent(page, 'Old recommendation event');
   const section = page.getByRole('region', { name: 'AI Recommendations', exact: true });
-  await expect(section.getByText('No saved recommendations. Generation occurs only when you request it.')).toBeVisible();
+  await workspace(page, 'Action Center'); await expect(section.getByText('No saved recommendations. Generation occurs only when you request it.')).toBeVisible();
   let release!: () => void; let entered!: () => void;
   const gate = new Promise<void>(r => { release = r; }); const ready = new Promise<void>(r => { entered = r; });
   await page.route(`**/events/${id}/recommendations`, async route => {
     entered(); await gate; await route.fulfill({ json: { provider: 'local-test', limit: 100, recommendations: [{ id: 'synthetic-old', summary: 'Superseded private recommendation', rationale: 'Old evidence', status: 'PENDING', version: 0, provider: 'local-test', stale: false, evidence: [] }] } });
   });
-  await section.getByRole('button', { name: 'Refresh recommendations', exact: true }).click(); await ready;
+  await workspace(page, 'Action Center'); await section.getByRole('button', { name: 'Refresh recommendations', exact: true }).click(); await ready;
   await page.getByRole('button', { name: 'All events' }).click();
   await createEvent(page, 'New recommendation event'); release();
   await expect(page.getByText('Superseded private recommendation')).toHaveCount(0);
@@ -236,12 +240,12 @@ test('legacy rule recommendations retain provenance and cannot be approved witho
   await register(page); const eventId = await createEvent(page, 'Legacy recommendation review');
   const legacy = await db.recommendation.create({ data: { eventId, source: 'RULE', summary: 'Legacy deterministic suggestion', rationale: 'Historical rule evidence' } });
   const section = page.getByRole('region', { name: 'AI Recommendations', exact: true });
-  await section.getByRole('button', { name: 'Refresh recommendations', exact: true }).click();
-  await expect(section.getByText('Deterministic rule recommendation', { exact: true })).toBeVisible();
-  await expect(section.getByText('AI output: legacy', { exact: true })).toHaveCount(0);
-  await expect(section.getByRole('button', { name: 'Approve recommendation', exact: true })).toBeDisabled();
-  await section.getByRole('button', { name: 'Dismiss recommendation', exact: true }).click();
-  await expect(section.getByText('DISMISSED', { exact: true })).toBeVisible();
+  await workspace(page, 'Action Center'); await section.getByRole('button', { name: 'Refresh recommendations', exact: true }).click();
+  await workspace(page, 'Action Center'); await expect(section.getByText('Deterministic rule recommendation', { exact: true })).toBeVisible();
+  await workspace(page, 'Action Center'); await expect(section.getByText('AI output: legacy', { exact: true })).toHaveCount(0);
+  await workspace(page, 'Action Center'); await expect(section.getByRole('button', { name: 'Approve recommendation', exact: true })).toBeDisabled();
+  await workspace(page, 'Action Center'); await section.getByRole('button', { name: 'Dismiss recommendation', exact: true }).click();
+  await workspace(page, 'Action Center'); await expect(section.getByText('DISMISSED', { exact: true })).toBeVisible();
   expect((await db.recommendation.findUniqueOrThrow({ where: { id: legacy.id } })).source).toBe('RULE');
 });
 
@@ -252,16 +256,16 @@ test('recommendation history pagination preserves access to older pending decisi
   await db.recommendation.createMany({ data: Array.from({ length: 101 }, (_, n) => ({ eventId, source: 'RULE' as const, status: 'APPROVED' as const,
     summary: `Newer history ${n}`, rationale: 'Synthetic history', createdAt: new Date(Date.now() + 10000) })) });
   const section = page.getByRole('region', { name: 'AI Recommendations', exact: true });
-  await section.getByRole('button', { name: 'Refresh recommendations', exact: true }).click();
-  await expect(section.getByRole('heading', { name: 'Older pending decision', exact: true })).toHaveCount(0);
-  await section.getByRole('button', { name: 'Older recommendations', exact: true }).click();
-  await expect(section.getByRole('heading', { name: 'Older pending decision', exact: true })).toBeVisible();
-  await expect(section.getByRole('button', { name: 'Older recommendations', exact: true })).toHaveCount(0);
-  await section.getByRole('button', { name: 'Newest recommendations', exact: true }).click();
-  await expect(section.getByRole('heading', { name: 'Older pending decision', exact: true })).toHaveCount(0);
-  await section.getByRole('button', { name: 'Older recommendations', exact: true }).click();
-  await section.getByRole('button', { name: 'Dismiss recommendation', exact: true }).click();
-  await expect(section.getByRole('button', { name: 'Older recommendations', exact: true })).toBeVisible();
+  await workspace(page, 'Action Center'); await section.getByRole('button', { name: 'Refresh recommendations', exact: true }).click();
+  await workspace(page, 'Action Center'); await expect(section.getByRole('heading', { name: 'Older pending decision', exact: true })).toHaveCount(0);
+  await workspace(page, 'Action Center'); await section.getByRole('button', { name: 'Older recommendations', exact: true }).click();
+  await workspace(page, 'Action Center'); await expect(section.getByRole('heading', { name: 'Older pending decision', exact: true })).toBeVisible();
+  await workspace(page, 'Action Center'); await expect(section.getByRole('button', { name: 'Older recommendations', exact: true })).toHaveCount(0);
+  await workspace(page, 'Action Center'); await section.getByRole('button', { name: 'Newest recommendations', exact: true }).click();
+  await workspace(page, 'Action Center'); await expect(section.getByRole('heading', { name: 'Older pending decision', exact: true })).toHaveCount(0);
+  await workspace(page, 'Action Center'); await section.getByRole('button', { name: 'Older recommendations', exact: true }).click();
+  await workspace(page, 'Action Center'); await section.getByRole('button', { name: 'Dismiss recommendation', exact: true }).click();
+  await workspace(page, 'Action Center'); await expect(section.getByRole('button', { name: 'Older recommendations', exact: true })).toBeVisible();
   expect((await db.recommendation.findUniqueOrThrow({ where: { id: pending.id } })).status).toBe('DISMISSED');
 });
 
@@ -289,11 +293,11 @@ test('design system responsive synthetic surfaces', async ({ page, browser }) =>
   await page.goto('/'); await capture(page, 'home');
   await page.goto('/account'); await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible(); await capture(page, 'account');
   await register(page); const eventId = await createEvent(page, 'Synthetic weekend outing');
-  await page.getByLabel('Participant name').fill('Synthetic Guest');
+  await workspace(page, 'People'); await page.getByLabel('Participant name').fill('Synthetic Guest');
   await page.getByRole('button', { name: 'Generate invitation', exact: true }).click();
   await expect(page.getByLabel('Invitation link', { exact: true })).toBeVisible();
   const link = await page.getByLabel('Invitation link', { exact: true }).inputValue();
-  await page.getByRole('button', { name: 'Polls & decisions' }).click();
+  await page.getByRole('button', { name: 'Decisions', exact: true }).click();
   await createPoll(page, 'DATE', 'When can you join?');
   await capture(page, 'dashboard');
   expect(await page.locator('.tabs').evaluate(el => parseFloat(getComputedStyle(el).gap))).toBeGreaterThanOrEqual(8);
