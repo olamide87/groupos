@@ -1,0 +1,31 @@
+.participant-experience { padding-block: var(--space-6); }
+.participant-experience .eyebrow { margin-top: 0; }
+.participant-experience .participant-lead { font-size: var(--text-lead); }
+.invitation-welcome { border-top: 4px solid var(--primary); padding-block: var(--space-6); }
+.reassurance { padding: var(--space-4); background: var(--info-bg); color: var(--info); border-radius: var(--radius-control); }
+.invitation-actions { display: grid; gap: var(--space-3); }
+.event-overview { border-top: 4px solid var(--primary); }
+.event-description { white-space: pre-wrap; }
+.event-facts { display: grid; gap: var(--space-4); margin-block: var(--space-5); }
+.event-facts div { min-width: 0; }
+.event-facts dt { font-weight: 700; }
+.event-facts dd { margin: 0; overflow-wrap: anywhere; }
+.event-facts small { display: block; }
+.participant-experience .participant-choice { align-items: flex-start; flex-wrap: nowrap; gap: var(--space-2); padding: var(--space-3); }
+.participant-experience .choice-copy { flex: 1; min-width: 0; display: grid; gap: var(--space-2); overflow-wrap: anywhere; }
+.participant-choice:has(:checked) { border-width: 2px; padding: calc(var(--space-3) - 1px); }
+.participant-choice:has(:focus-visible) { outline: var(--focus-width) solid var(--focus-color); outline-offset: var(--focus-offset); }
+.participant-experience .selection-state { margin-block: 0; font-size: var(--text-small); }
+.participant-experience .saved-state { font-weight: 650; }
+.participant-experience .restriction { padding: var(--space-3); border-left: 3px solid var(--warning); background: var(--warning-bg); color: var(--warning); }
+.response-history { margin-top: var(--space-5); border-top: 1px solid var(--line); padding-top: var(--space-3); }
+.response-history summary { cursor: pointer; min-height: 44px; padding: var(--space-2); font-weight: 650; overflow-wrap: anywhere; }
+.participant-polls { margin-block: var(--space-6); }
+.participant-experience .participant-poll { margin-block: var(--space-5); }
+.participant-experience .participant-poll h3 { font-size: 1.375rem; }
+.unavailable-choice { border-style: dashed; }
+@media (min-width:48rem) { .rsvp-choices { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--space-2); } .event-facts { grid-template-columns: 1fr 1fr; } .invitation-actions { grid-template-columns: 1fr 1fr; } }
+
+/* Keep the native legend as the group's accessible name without repeating the card heading visually. */
+.participant-poll legend { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); border: 0; }
+.invitation-actions > :only-child { grid-column: 1 / -1; }
