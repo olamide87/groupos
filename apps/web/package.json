@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "test:model": "node --import tsx --test test/action-center-model.test.ts",
     "test:e2e": "node --import tsx ../api/scripts/test-dashboard.ts"
   },
   "dependencies": {

@@ -214,8 +214,8 @@ GOS-007 PR verification: [CI passed](https://github.com/olamide87/groupos/action
 | --- | --- | --- |
 | UX-001 | Shared mobile-first design system; [tokens and usage](design-system.md) | Integrated via PR #14 at ea5a583; post-merge CI verified (152 tests); not deployed |
 | UX-002 | Participant invitation, RSVP and voting experience; [flow and lifecycle](participant-experience.md) | Integrated via PR #15 at 2118830; foundation push CI verified (162 tests); not deployed |
-| UX-003 | Organizer dashboard and navigation; [workspace and recovery](organizer-workspace.md) | Locally verified: 180 tests; awaiting commit review, PR CI and integration; not deployed |
-| UX-004 | Action Center hierarchy | Planned |
+| UX-003 | Organizer dashboard and navigation; [workspace and recovery](organizer-workspace.md) | Integrated via PR #16 at 7aed96f; foundation push CI verified (180 tests); not deployed |
+| UX-004 | Action Center hierarchy; [presentation and review](action-center.md) | Locally verified with 201 passing tests. Awaiting commit review, PR CI and integration. |
 | UX-005 | Homepage and onboarding | Planned |
 | UX-006 | Accessibility and responsive verification | Planned; broader assistive technology/device acceptance remains open |
 | UX-007 | Controlled pilot | Planned; explicit owner approval required |
@@ -372,3 +372,17 @@ remain unchanged. Ports 3000/4100 serve the prototype; tests used 3001/4101.
 Generated Next declarations were restored and tsbuildinfo removed after verification.
 Changes remain local and uncommitted; PR CI, integration, independent review,
 GOS-013/014 operational requirements and formal MVP acceptance remain outstanding.
+
+
+UX-003 integration confirmed for UX-004: foundation commit
+`7aed96f66376b41f68887409b4e790d72c75c73a` and
+[push CI 48458871731](https://github.com/olamide87/groupos/actions/runs/48458871731)
+passed 33 API, 103 database and 44 Chromium tests (180 total), with zero reported
+vulnerabilities. Actual checkout/test job logs were read. This supersedes earlier
+UX-003 pending-integration notes; no deployment or production acceptance is implied.
+
+UX-004 local verification (reviewed 2026-12-13) passed 33 API, 103 PostgreSQL,
+15 presentation model and 50 Chromium tests, 201 total with zero failures or skips.
+The final production build and browser run include the adaptive summary layout
+verified at 200% CSS scaling. See [Action Center evidence](action-center.md).
+The audit reported zero vulnerabilities. GOS-013 and GOS-014 remain open.
