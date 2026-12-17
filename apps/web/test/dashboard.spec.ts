@@ -204,7 +204,7 @@ test('recommendations require explicit generation and decisions never execute ac
   await workspace(page, 'Action Center'); await section.getByRole('button', { name: 'Generate recommendations', exact: true }).click();
   await workspace(page, 'Action Center'); await expect(section.getByText('Local deterministic test output \u2014 not live AI')).toBeVisible();
   await workspace(page, 'Action Center'); await section.getByRole('button', { name: 'Approve recommendation', exact: true }).click();
-  await workspace(page, 'Action Center'); await expect(section.getByText('APPROVED', { exact: true })).toBeVisible();
+  await workspace(page, 'Action Center'); await expect(section.getByText('Approved', { exact: true })).toBeVisible();
   expect(await db.rsvp.count({ where: { participant: { eventId: id } } })).toBe(0);
   expect(await db.recommendation.count({ where: { eventId: id, status: 'APPROVED' } })).toBe(1);
   await page.screenshot({ path: '.local/recommendations-desktop.png' });
@@ -215,7 +215,7 @@ test('recommendations require explicit generation and decisions never execute ac
   await page.route(`**/events/${id}/recommendations`, route => route.abort());
   await workspace(page, 'Action Center'); await section.getByRole('button', { name: 'Refresh recommendations', exact: true }).click();
   await workspace(page, 'Action Center'); await expect(section.getByRole('alert')).toBeVisible();
-  await workspace(page, 'Action Center'); await expect(section.getByText('APPROVED', { exact: true })).toHaveCount(0);
+  await workspace(page, 'Action Center'); await expect(section.getByText('Approved', { exact: true })).toHaveCount(0);
 });
 
 test('recommendation replies cannot restore private cards after event switching or logout', async ({ page }) => {
@@ -245,7 +245,7 @@ test('legacy rule recommendations retain provenance and cannot be approved witho
   await workspace(page, 'Action Center'); await expect(section.getByText('AI output: legacy', { exact: true })).toHaveCount(0);
   await workspace(page, 'Action Center'); await expect(section.getByRole('button', { name: 'Approve recommendation', exact: true })).toBeDisabled();
   await workspace(page, 'Action Center'); await section.getByRole('button', { name: 'Dismiss recommendation', exact: true }).click();
-  await workspace(page, 'Action Center'); await expect(section.getByText('DISMISSED', { exact: true })).toBeVisible();
+  await workspace(page, 'Action Center'); await expect(section.getByText('Dismissed', { exact: true })).toBeVisible();
   expect((await db.recommendation.findUniqueOrThrow({ where: { id: legacy.id } })).source).toBe('RULE');
 });
 

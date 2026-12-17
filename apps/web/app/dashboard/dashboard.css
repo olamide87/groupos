@@ -390,3 +390,39 @@
 .dashboard .stale-evidence { padding:var(--space-3); background:var(--warning-bg); color:var(--warning); }
 
 .dashboard .operation-fields { display:grid; gap:var(--space-4); border:0; margin:0; padding:0; min-width:0; }
+
+/* UX-004: scoped Action Center composition; shared native focus remains intact. */
+.dashboard .ac-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap:var(--space-3); margin-block:var(--space-5); }
+.dashboard .ac-stat { display:flex; flex-direction:column; gap:var(--space-2); padding:var(--space-5); border:1px solid var(--line); border-radius:var(--radius-card); background:var(--canvas); }
+.dashboard .ac-stat:first-child { background:var(--primary); color:var(--surface); }
+.dashboard .ac-stat > * { min-width:0; overflow-wrap:anywhere; }
+.dashboard .ac-stat strong { font-size:2rem; line-height:1.2; font-variant-numeric:tabular-nums; }
+.dashboard .ac-priority { border-left:4px solid var(--primary); margin-bottom:var(--space-4); }
+.dashboard .ac-priority[data-severity=high] { border-left-color:var(--warning); }
+.dashboard .ac-priority-meta { display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; font-size:var(--text-small); color:var(--muted); }
+.dashboard .ac-severity { padding:var(--space-1) var(--space-3); border-radius:var(--radius-pill); color:var(--primary); background:var(--canvas); font-weight:700; }
+.dashboard .ac-priority[data-severity=high] .ac-severity { color:var(--warning); background:var(--warning-bg); }
+.dashboard .ac-priority h4 { font-size:var(--text-lead); margin-block:var(--space-4); }
+.dashboard .ac-issue + .ac-issue { border-top:1px solid var(--line); padding-top:var(--space-4); margin-top:var(--space-5); }
+.dashboard .ac-poll-title,.dashboard .ac-recommendation h5 { font-size:1rem; margin-block:var(--space-4); overflow-wrap:anywhere; }
+.dashboard .ac-participation { padding:var(--space-4); background:var(--canvas); border-radius:var(--radius-control); }
+.dashboard .ac-participation-label { display:flex; flex-wrap:wrap; gap:var(--space-3); justify-content:space-between; }
+.dashboard .ac-progress { display:block; width:100%; height:12px; margin-top:var(--space-3); accent-color:var(--primary); }
+.dashboard .ac-participation p { margin-bottom:0; }
+.dashboard .ac-evidence { margin-block:var(--space-4); border-top:1px solid var(--line); }
+.dashboard .ac-evidence summary { display:list-item; min-height:44px; padding:var(--space-3) var(--space-2); cursor:pointer; color:var(--primary); font-weight:650; overflow-wrap:anywhere; }
+.dashboard .ac-empty { padding:var(--space-5); background:var(--success-bg); border-radius:var(--radius-card); }
+.dashboard .ac-control-note { border-top:1px solid var(--line); padding-top:var(--space-4); }
+.dashboard .ac-recommendation { margin-top:var(--space-4); }
+.dashboard .ac-recommendation [data-status=APPROVED] { color:var(--success); background:var(--success-bg); }
+.dashboard .ac-recommendation [data-status=PENDING] { color:var(--warning); background:var(--warning-bg); }
+.dashboard .ac-workspace button,.dashboard .recommendation-workspace button { white-space:normal; min-height:44px; }
+.dashboard .recommendation-workspace nav { display:flex; flex-wrap:wrap; gap:var(--space-3); }
+@media (max-width:600px) {
+  .dashboard .ac-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .dashboard .ac-stat:first-child { grid-column:1 / -1; }
+  .dashboard .ac-stat { padding:var(--space-4); }
+  .dashboard .ac-heading { display:block; }
+  .dashboard .ac-workspace button,.dashboard .recommendation-workspace button { width:100%; }
+  .dashboard .recommendation-workspace .actions,.dashboard .recommendation-workspace nav { display:grid; grid-template-columns:minmax(0,1fr); }
+}

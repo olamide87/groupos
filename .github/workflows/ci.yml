@@ -62,6 +62,8 @@ jobs:
         run: npm run test -w @groupos/api
       - name: Test database migrations and constraints
         run: npm run test:db -w @groupos/api
+      - name: Test Action Center presentation model
+        run: npm run test:model -w @groupos/web
       - name: Build web
         run: npm run build -w @groupos/web
       - name: Install Chromium for dashboard tests
