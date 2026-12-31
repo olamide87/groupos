@@ -280,3 +280,53 @@ test('successful HTTP headers followed by a broken receipt stream retain confirm
   });
   expect(result.calls).toBe(1);expect(result.locked).toBe(1);expect(result.message).toContain('The server confirmed success');expect(result.message).not.toContain('uncertain');
 });
+
+test('lost creation response reconciles a single persisted draft without sending invitations',async({page})=>{
+  await fixture(page);
+  await page.getByRole('button',{name:'All events'}).click();
+  await expect(page.getByRole('button',{name:'Open event'})).toBeVisible();
+  await expect(page.getByText('No events here yet')).toHaveCount(0);
+  let writes=0;
+  await page.route('**/api/v1/events',async route=>{
+    if(route.request().method()!=='POST') return route.continue();
+    writes++;
+    expect((await route.fetch()).ok()).toBe(true);
+    await route.abort();
+  });
+  await page.getByRole('button',{name:'Create event',exact:true}).click();
+  const title='Draft '+randomUUID();
+  await page.getByLabel('Event title').fill(title);
+  await page.getByRole('form',{name:'Create event'}).evaluate((form:HTMLFormElement)=>{form.requestSubmit();form.requestSubmit();});
+  await expect(page.getByText(/update outcome is uncertain/)).toBeVisible();
+  await page.getByRole('button',{name:/Reconcile server state/}).click();
+  await expect(page.getByRole('button',{name:title})).toBeVisible();
+  expect(writes).toBe(1);
+  const events=await db.event.findMany({where:{title}});
+  expect(events).toHaveLength(1);
+  expect(events[0].status).toBe('DRAFT');
+  expect(await db.participant.count({where:{eventId:events[0].id}})).toBe(0);
+  expect(await db.poll.count({where:{eventId:events[0].id}})).toBe(0);
+});
+
+test('attendance shows all four authoritative counts for empty and populated events', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  const {event} = await fixture(page);
+  async function checkCounts(YES:number, MAYBE:number, NO:number, pending:number) {
+    const response = await page.request.get(`/api/v1/events/${event.id}/rsvps?limit=1`);
+    expect(response.ok()).toBe(true);
+    expect((await response.json()).counts).toEqual({YES,MAYBE,NO,pending,total:YES+MAYBE+NO+pending});
+    for (const [label, value] of Object.entries({Going:YES, Maybe:MAYBE, Declined:NO, 'Outstanding RSVPs':pending})) {
+      const number = page.locator('.attendance-stat').filter({has:page.getByText(label,{exact:true})}).locator('strong');
+      await expect(number).toBeVisible();
+      await expect(number).toHaveText(String(value));
+    }
+  }
+  await checkCounts(0,0,0,0);
+  const responses = ['YES','MAYBE','MAYBE','NO','NO','NO',null,null,null,null] as const;
+  for (const [index,response] of responses.entries()) {
+    await db.participant.create({data:{eventId:event.id,displayName:`Guest ${index}`,
+      ...(response ? {rsvp:{create:{response,version:1}}} : {})}});
+  }
+  await page.getByRole('button',{name:'Refresh event',exact:true}).click();
+  await checkCounts(1,2,3,4);
+});

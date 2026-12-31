@@ -28,7 +28,8 @@ export function EventForm({ current, saved, close }: { current?: Outing; saved: 
   }
   return <form className="panel form-grid" onChange={draft.changed} onSubmit={submit} aria-label={current ? 'Edit event' : 'Create event'}><fieldset className="operation-fields" disabled={busy}>
     <h2>{current ? 'Edit event' : 'Create an event'}</h2>
-    <label>Event title<input name="title" required maxLength={200} defaultValue={current?.title} /></label>
+    {!current && <p>Only a title is needed to get started. Leave the dates blank to poll your group later. Saving sends no invitations.</p>}
+    <label>Event title<input autoFocus={!current} name="title" required maxLength={200} defaultValue={current?.title} /></label>
     <div><label htmlFor={`${formId}-description`}>Description</label><textarea id={`${formId}-description`} name="description" maxLength={4000} defaultValue={current?.description ?? ''} /></div>
     <label>Location<input name="location" maxLength={300} defaultValue={current?.location ?? ''} /></label>
     <div className="columns"><label>Starts at (UTC)<input name="startsAt" type="datetime-local" step="0.001" defaultValue={current?.startsAt?.replace(/Z$/, '')} /></label><label>Ends at (UTC)<input name="endsAt" type="datetime-local" step="0.001" defaultValue={current?.endsAt?.replace(/Z$/, '')} /></label></div>

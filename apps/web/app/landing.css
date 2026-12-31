@@ -1,0 +1,32 @@
+.landing .pitch, .landing ol { display:grid; gap:var(--space-6); align-items:center; }
+.landing .pitch { padding-block:clamp(1rem,5vw,5rem); }
+.landing h1 { font-size:clamp(2.35rem,6vw,5.15rem); letter-spacing:-.06em; line-height:1.04; }
+.landing h1 span { display:block; color:var(--primary); }
+.landing .lead { max-width:32ch; font-size:clamp(1.15rem,2vw,1.5rem); }
+.landing .pitch nav { gap:var(--space-5); }
+.landing .primary { padding:1rem 1.5rem; }
+.landing .sample { background:white; border-radius:1.6rem; box-shadow:0 18px 48px #115e591c; border:1px solid var(--line); }
+.landing svg { display:block; width:100%; border-radius:1.6rem 1.6rem 0 0; }
+.landing .sample-body { padding:clamp(1rem,3vw,2rem); }
+.landing .sample h2 { margin:.35rem 0; }
+.landing .sample p { margin-top:0; padding-bottom:1rem; border-bottom:1px solid var(--line); }
+.landing .sample-vote { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.4rem; margin-top:.8rem; font-size:var(--text-small); }
+.landing progress { width:100%; height:.8rem; accent-color:var(--primary); }
+.landing #how { margin-block:3rem; }
+.landing #how h2, .landing .closing h2 { font-size:clamp(1.65rem,3vw,2.4rem); margin:0; }
+.landing ol { padding:0; list-style:none; align-items:start; margin-top:2rem; }
+.landing li { border-top:1px solid var(--control-border); padding-top:1rem; }
+.landing li span { font-weight:800; color:var(--primary); }
+.landing li p { color:var(--muted); }
+.landing .closing, .landing footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem; }
+.landing .closing { background:var(--ink); color:white; border-radius:var(--radius-card); padding:clamp(1.5rem,4vw,3rem); }
+.landing footer a { display:inline-flex; align-items:center; min-height:44px; }
+.landing main { container-type:inline-size; }
+@container (min-width:40rem) {
+  .landing .pitch { grid-template-columns:1.1fr 1fr; }
+  .landing ol { grid-template-columns:repeat(3,1fr); }
+}
+@media (max-width:30rem) {
+  .landing .topbar nav { width:100%; justify-content:space-between; }
+  .landing .pitch nav { gap:.5rem; }
+}

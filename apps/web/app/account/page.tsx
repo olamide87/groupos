@@ -17,6 +17,7 @@ export default function Account() {
   useEffect(() => {
     const fragment = new URLSearchParams(window.location.hash.slice(1));
     const reset = fragment.get('reset');
+    if (!reset && new URLSearchParams(window.location.search).get('mode') === 'signup') setMode('signup');
     if (reset) {
       setToken(reset); setMode('reset');
       window.history.replaceState(null, '', window.location.pathname);
@@ -59,12 +60,20 @@ export default function Account() {
 
   const title = { login: 'Welcome back', signup: 'Create your organizer account', forgot: 'Recover your account', reset: 'Choose a new password' }[mode];
   const button = { login: 'Sign in', signup: 'Create account', forgot: 'Send reset instructions', reset: 'Update password' }[mode];
-  return <><AppHeader /><Container id="content" size="compact">
+  return <><AppHeader /><Container id="content" size="compact" className="account-start">
+    <div className="panel">
+    <p className="eyebrow">ORGANIZER ACCOUNT</p>
     <Heading>{user ? `Welcome, ${user.name}` : title}</Heading>
     {checking ? <Feedback>Checking your session…</Feedback> : user ? <section>
       <p>Signed in as {user.email}.</p><p><Link href="/dashboard">Open organizer dashboard</Link></p>
       <Button disabled={busy} onClick={logout}>Sign out</Button>
     </section> : <>
+      <p>{{
+        signup: 'Create an account to plan your first event. Then sign in to invite your group.',
+        login: 'Sign in to manage your events, invitations and polls.',
+        forgot: 'Enter your organizer email to request password reset instructions.',
+        reset: 'Choose a new password for your organizer account.',
+      }[mode]}</p>
       <form key={mode} onSubmit={submit}>
         {mode === 'signup' && <Field label="Name" name="name" autoComplete="name" required maxLength={120} />}
         {mode !== 'reset' && <Field label="Email" name="email" type="email" autoComplete="email" required maxLength={254} />}
@@ -76,5 +85,7 @@ export default function Account() {
       </Navigation>
     </>}
     <Feedback tone={feedback.tone}>{feedback.message}</Feedback>
+  </div>
+    {!user && <p className="muted">Joining an event? Open the personal link from your organizer to RSVP and vote without an account.</p>}
   </Container></>;
 }

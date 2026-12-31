@@ -10,9 +10,15 @@ async function workspace(page: Page, name: string) {
   const button = page.getByRole('navigation', {name:'Event sections',exact:true}).getByRole('button',{name,exact:true});
   await expect(button).toBeVisible(); if (await button.getAttribute('aria-pressed') !== 'true') await button.click();
 }
-async function register(page: Page) {
+async function register(page: Page, fromHome = false) {
   const email = `${randomUUID()}@example.test`;
-  await page.goto('/account'); await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  if (fromHome) {
+    await page.goto('/');
+    await page.getByRole('link',{name:'Start planning'}).click();
+  } else {
+    await page.goto('/account');
+    await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  }
   await page.getByLabel('Name', { exact: true }).fill('Synthetic Organizer'); await page.getByLabel('Email', { exact: true }).fill(email); await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Create account', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
@@ -38,7 +44,7 @@ async function createPoll(page: Page, kind: string, question: string) {
 }
 
 test('organizer and participant complete event, invitation, RSVP and poll flows in a real browser', async ({ page, browser, context }) => {
-  await register(page); await expect(page.getByText('No events here yet')).toBeVisible(); const id = await createEvent(page);
+  await register(page, true); await expect(page.getByText('No events here yet')).toBeVisible(); const id = await createEvent(page);
   await page.getByRole('button', { name: 'Edit event', exact: true }).click(); await page.getByLabel('Description', { exact: true }).fill('Bring a picnic.'); await page.getByRole('button', { name: 'Save event' }).click(); await expect(page.getByText('Bring a picnic.', { exact: true })).toBeVisible();
   await workspace(page, 'People'); await page.getByLabel('Participant name').fill('Synthetic Guest');
   const issuance = page.waitForResponse(response => response.url().endsWith('/invitations') && response.request().method() === 'POST');
@@ -385,7 +391,7 @@ test('design token foregrounds and control boundaries meet contrast thresholds',
     const a = luminance(values[fg]), b = luminance(values[bg]);
     expect((Math.max(a,b) + .05) / (Math.min(a,b) + .05), `${fg} on ${bg}`).toBeGreaterThanOrEqual(minimum);
   }
-  const primary = page.getByRole('link', { name: 'Sign in or create an organizer account' });
+  const primary = page.getByRole('link', { name: 'Start planning' });
   expect(await primary.evaluate(el => ({ foreground: getComputedStyle(el).color, background: getComputedStyle(el).backgroundColor })))
     .toEqual({ foreground: 'rgb(255, 255, 255)', background: 'rgb(17, 94, 89)' });
 });
@@ -422,4 +428,76 @@ test('semantic feedback keeps stable announcement channels and clears stale mess
   await expect(alert).toHaveText(''); await expect(page.getByText(generic, { exact: true })).toHaveCount(1);
   expect(await alertNode!.evaluate(el => el === document.querySelector('main [role=alert]'))).toBe(true);
   expect(await statusNode!.evaluate(el => el === document.querySelector('[role=status]'))).toBe(true);
+});
+
+test('landing navigation, signup and recovery work by keyboard at narrow widths', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/');
+  await expect(page.getByText('EXAMPLE EVENT')).toBeVisible();
+  await page.setViewportSize({width:768,height:900});
+  await page.evaluate(()=>document.documentElement.style.zoom='2');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  const preview=await page.getByLabel('Example event').boundingBox();
+  const start=await page.getByRole('link',{name:'Start planning'}).boundingBox();
+  expect(preview!.y).toBeGreaterThan(start!.y+start!.height);
+  await page.evaluate(()=>document.documentElement.style.zoom='');
+  const how = page.getByRole('link',{name:'See how it works'});
+  await how.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#how')).toBeFocused();
+  await page.getByRole('link',{name:'Create your organizer account'}).click();
+  await expect(page.getByLabel('Name',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('Password',{exact:true})).toHaveAttribute('autocomplete','new-password');
+  for (const width of [320,375,390,430,768,1024,1440]) {
+    await page.setViewportSize({width,height:900});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await page.locator('button').evaluateAll(buttons=>buttons.every(b=>b.getBoundingClientRect().height>=44))).toBe(true);
+  }
+  await page.getByRole('button',{name:'Forgot password?'}).click();
+  await expect(page.getByRole('heading',{name:'Recover your account'})).toBeVisible();
+  await page.goto('/');
+  await page.getByRole('link',{name:'Sign in',exact:true}).click();
+  await expect(page.getByLabel('Password',{exact:true})).toHaveAttribute('autocomplete','current-password');
+});
+
+test('only a complete empty first page offers first-event guidance', async ({page}) => {
+  await page.route('**/auth/me',r=>r.fulfill({json:{user:{name:'Jordan'}}}));
+  let result:unknown = {events:[]};
+  await page.route('**/events?limit=20&offset=*',r=>r.fulfill({json:result}));
+  await page.goto('/dashboard');
+  const welcome = page.getByText('No events here yet');
+  const retry = page.getByRole('button',{name:'Retry loading events'});
+  await expect(retry).toBeVisible();
+  await expect(welcome).toHaveCount(0);
+  result={events:[],offset:20,limit:20};
+  await retry.click();
+  await expect(retry).toBeVisible();
+  await expect(welcome).toHaveCount(0);
+  result={events:Array.from({length:20},(_,i)=>({id:randomUUID(),title:'Trip '+i,status:'DRAFT',description:null,location:null,startsAt:null,endsAt:null,timeZone:'UTC'})),offset:0,limit:20};
+  await retry.click();
+  await expect(page.getByRole('button',{name:'Open event'})).toHaveCount(20);
+  result={events:[],offset:20,limit:20};
+  await page.getByRole('button',{name:'Next',exact:true}).click();
+  await expect(page.getByText('No more events on this page.')).toBeVisible();
+  await expect(welcome).toHaveCount(0);
+});
+
+test('retrying an unavailable event list keeps unfinished creation details', async ({page}) => {
+  await page.route('**/auth/me',r=>r.fulfill({json:{user:{name:'Sam'}}}));
+  let available=false;
+  await page.route('**/events?limit=20&offset=0',r=>available
+    ? r.fulfill({json:{events:[],limit:20,offset:0}})
+    : r.fulfill({status:503,json:{error:'List unavailable'}}));
+  await page.goto('/dashboard');
+  await expect(page.getByText('List unavailable')).toBeVisible();
+  await expect(page.getByText('No events here yet')).toHaveCount(0);
+  await page.getByRole('button',{name:'Create event',exact:true}).click();
+  const title=page.getByLabel('Event title');
+  await title.fill('Weekend draft');
+  available=true;
+  await page.getByRole('button',{name:'Retry loading events'}).click();
+  await expect(page.getByText('Start with a name.',{exact:false})).toBeVisible();
+  await expect(title).toHaveValue('Weekend draft');
+  await page.getByRole('button',{name:'Discard edits'}).click();
+  await expect(page.getByText('No events here yet')).toBeVisible();
 });

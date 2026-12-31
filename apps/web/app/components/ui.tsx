@@ -37,5 +37,5 @@ export function Navigation({ className, ...props }: HTMLAttributes<HTMLElement> 
   return <nav className={classes('actions', className)} {...props} />;
 }
 export function AppHeader({ children, subtitle = 'Less chasing. More doing.' }: { children?: ReactNode; subtitle?: string }) {
-  return <><a className="skip" href="#content">Skip to content</a><header className="topbar"><Link className="brand" href="/">GroupOS<span>{subtitle}</span></Link>{children}</header></>;
+  return <><a className="skip" href="#content">Skip to content</a><header className="topbar"><Link className="brand" href="/"><img src="/group.svg" alt="" width="34" height="34" />GroupOS<span>{subtitle}</span></Link>{children}</header></>;
 }
