@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { api, clearOperations, dateLabel, messageOf, getActiveMutations, getOperationVersion, getRecovery, reconcileOperation, subscribeMutations, type Outing, type Counts } from './api';
 import { Confirm, EventForm, Notice, Pager } from './forms';
+import { eventRow } from './receipts';
 import Participants from './participants';
 import Polls from './polls';
 import Coordination from './coordination';
@@ -55,11 +56,40 @@ export default function Dashboard() {
 }
 function Events({ name, select }: { name: string; select: (id: string) => void }) {
   const [events, setEvents] = useState<Outing[]>([]); const [offset, setOffset] = useState(0); const [loading, setLoading] = useState(true); const [message, setMessage] = useState(''); const [creating, setCreating] = useState(false);
-  useEffect(() => { let active = true; setLoading(true); setEvents([]); setMessage(''); api<{ events: Outing[] }>(`/events?limit=20&offset=${offset}`).then(data => { if (active) setEvents(data.events); }).catch(error => { if (active) setMessage(messageOf(error)); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [offset]);
-  return <><div className="heading"><div><p className="eyebrow">YOUR PLANS, TOGETHER</p><h1>Hello, {name}.</h1><p className="muted">A clear view of every outing and every response.</p></div><button className="primary" onClick={() => { if (!getActiveMutations()) setCreating(true); }}>Create event</button></div>
+  const [verifiedOffset, setVerifiedOffset] = useState<number | null>(null);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setEvents([]);
+    setMessage('');
+    setVerifiedOffset(null);
+    api<{ events: Outing[]; offset: number; limit: number }>(`/events?limit=20&offset=${offset}`)
+      .then(data => {
+        if (!active) return;
+        if (data?.offset !== offset || data.limit !== 20 || !Array.isArray(data.events)
+          || data.events.length > 20 || !data.events.every(row => eventRow(row))) {
+          throw new Error('Unable to verify your event list. Please try again.');
+        }
+        setEvents(data.events);
+        setVerifiedOffset(offset);
+      })
+      .catch(error => { if (active) setMessage(messageOf(error) || 'Unable to load events.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [offset, retry]);
+  const first = verifiedOffset === 0 && offset === 0 && !events.length && !loading && !message;
+  return <><div className="heading"><div><p className="eyebrow">YOUR PLANS, TOGETHER</p><h1>Hello, {name}.</h1><p className="muted">{first ? 'Start with a name. Your group can help choose the rest.' : 'A clear view of every outing and every response.'}</p></div><button className="primary" disabled={creating} onClick={() => { if (!getActiveMutations()) setCreating(true); }}>Create event</button></div>
     {creating && <EventForm saved={event => select(event.id)} close={() => setCreating(false)} />}
-    <h2>My events</h2><Notice message={message} />{loading ? <p role="status">Loading events…</p> : message ? null : !events.length ? <div className="panel empty"><h3>No events here yet</h3><p>Create an outing, open it for responses, then invite your group.</p></div> : <div className="event-grid">{events.map(event => <article className="panel event-card" key={event.id}><Badge className={event.status.toLowerCase()}>{{ DRAFT: 'Draft', OPEN: 'Open for responses', FINALIZED: 'Finalized', CANCELLED: 'Cancelled' }[event.status]}</Badge><h3><button className="text-button" onClick={() => select(event.id)}>{event.title}</button></h3><p>{event.location || 'Location to be decided'}</p><p className="muted">{event.startsAt ? new Date(event.startsAt).toLocaleString(undefined, { timeZone: event.timeZone }) : 'Date to be decided'} · {event.timeZone}</p><button onClick={() => select(event.id)}>Open event</button></article>)}</div>}
-    <Pager offset={offset} count={events.length} change={setOffset} />{message && <button onClick={() => window.location.reload()}>Retry loading events</button>}</>;
+    <h2>My events</h2><Notice message={message} />{loading ? <p role="status">Loading events…</p> : message || verifiedOffset !== offset ? null : first ? !creating && <section className="panel first-plan">
+      <h3>No events here yet</h3>
+      <ol>
+        <li><strong>Create your first event</strong><p>Add a title and any details you know. Save a draft or open it for responses.</p></li>
+        <li><strong>Invite your group</strong><p>In People, generate a private link for each guest and share it yourself.</p></li>
+        <li><strong>Make decisions together</strong><p>Poll dates, budgets and activities in Decisions. Track RSVPs in Overview and follow up in Action Center.</p></li>
+      </ol>
+    </section> : !events.length ? <p>No more events on this page.</p> : <div className="event-grid">{events.map(event => <article className="panel event-card" key={event.id}><Badge className={event.status.toLowerCase()}>{{ DRAFT: 'Draft', OPEN: 'Open for responses', FINALIZED: 'Finalized', CANCELLED: 'Cancelled' }[event.status]}</Badge><h3><button className="text-button" onClick={() => select(event.id)}>{event.title}</button></h3><p>{event.location || 'Location to be decided'}</p><p className="muted">{event.startsAt ? new Date(event.startsAt).toLocaleString(undefined, { timeZone: event.timeZone }) : 'Date to be decided'} · {event.timeZone}</p><button onClick={() => select(event.id)}>Open event</button></article>)}</div>}
+    {(offset > 0 || events.length === 20) && <Pager offset={offset} count={events.length} change={setOffset} />}{message && <button onClick={() => setRetry(value => value + 1)}>Retry loading events</button>}</>;
 }
 function EventOverview({ id, back }: { id: string; back: () => void }) {
   const [event, setEvent] = useState<Outing | null>(null); const [counts, setCounts] = useState<Counts | null>(null); const [message, setMessage] = useState(''); const [loading, setLoading] = useState(true); const [editing, setEditing] = useState(false); const [tab, setTab] = useState<WorkspaceSection>('overview'); const [revision, setRevision] = useState(0);
@@ -195,7 +225,9 @@ function EventOverview({ id, back }: { id: string; back: () => void }) {
     <section className="panel overview" aria-label="Event overview"><div><h2>At a glance</h2><p className="preserve-lines">{event.description || 'Add a description to help your group plan.'}</p><p>Starts: {dateLabel(event.startsAt)} · Ends: {dateLabel(event.endsAt)} <small>(your local time)</small></p></div>{event.status !== 'CANCELLED' && <Confirm title="Cancel event" detail="This preserves responses but revokes invitations and stops participation. It cannot be reopened." action={() => api(`/events/${id}/cancel`, 'POST', {})} done={refresh} />}</section>
       <section className="panel" aria-label="Workspace overview">
         <h2>Manage your event</h2>
-        <p>Review responses, coordinate decisions and see what needs attention.</p>
+        <p>{event.status === 'DRAFT' ? 'Use Edit event to open your draft for responses before inviting guests.'
+          : event.status === 'OPEN' && counts?.total === 0 ? 'Choose Manage participants to create a personal link for each guest. Share each link privately. Use Decisions to poll dates, budgets and activities.'
+          : 'Review responses, coordinate decisions and see what needs attention.'}</p>
         <div className="actions">
           <button disabled={mutationPending || editing} onClick={() => selectSection('participants')}>Manage participants</button>
           <button disabled={mutationPending || editing} onClick={() => selectSection('polls')}>Review decisions</button>

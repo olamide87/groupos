@@ -215,8 +215,8 @@ GOS-007 PR verification: [CI passed](https://github.com/olamide87/groupos/action
 | UX-001 | Shared mobile-first design system; [tokens and usage](design-system.md) | Integrated via PR #14 at ea5a583; post-merge CI verified (152 tests); not deployed |
 | UX-002 | Participant invitation, RSVP and voting experience; [flow and lifecycle](participant-experience.md) | Integrated via PR #15 at 2118830; foundation push CI verified (162 tests); not deployed |
 | UX-003 | Organizer dashboard and navigation; [workspace and recovery](organizer-workspace.md) | Integrated via PR #16 at 7aed96f; foundation push CI verified (180 tests); not deployed |
-| UX-004 | Action Center hierarchy; [presentation and review](action-center.md) | Locally verified with 201 passing tests. Awaiting commit review, PR CI and integration. |
-| UX-005 | Homepage and onboarding | Planned |
+| UX-004 | Action Center hierarchy; [presentation and review](action-center.md) | Integrated via [PR #17](https://github.com/olamide87/groupos/pull/17) at 57ce810. [Foundation CI](https://github.com/olamide87/groupos/actions/runs/49957045495) passed 201 tests. |
+| UX-005 | [Branding and onboarding](branding-onboarding.md) | Locally verified with 205 passing tests. Awaiting commit review, PR CI and integration. |
 | UX-006 | Accessibility and responsive verification | Planned; broader assistive technology/device acceptance remains open |
 | UX-007 | Controlled pilot | Planned; explicit owner approval required |
 

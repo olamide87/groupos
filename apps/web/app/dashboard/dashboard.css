@@ -426,3 +426,15 @@
   .dashboard .ac-workspace button,.dashboard .recommendation-workspace button { width:100%; }
   .dashboard .recommendation-workspace .actions,.dashboard .recommendation-workspace nav { display:grid; grid-template-columns:minmax(0,1fr); }
 }
+.dashboard .first-plan { border-top:4px solid var(--primary); }
+.dashboard .first-plan ol { display:grid; gap:var(--space-4); padding-left:1.5rem; }
+.dashboard .first-plan li::marker { color:var(--primary); font-weight:800; }
+.dashboard .first-plan p { margin:.25rem 0; color:var(--muted); }
+
+/* Keep workspace entry readable when text scaling leaves a narrow content area. */
+.dashboard main.workspace { container-type:inline-size; }
+@container (max-width:36rem) {
+  .dashboard #event-sections, .dashboard .attendance-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .dashboard [aria-label="Workspace overview"] .actions,
+  .dashboard .form-grid .columns { grid-template-columns:minmax(0,1fr); }
+}
